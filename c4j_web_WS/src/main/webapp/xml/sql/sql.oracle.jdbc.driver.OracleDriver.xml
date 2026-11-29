@@ -9,7 +9,7 @@
 		</statement>
 		<statement>
 			<id>JDBPalletHistory.selectWithExpiry</id>
-			<text>select * from [VIEW_PALLET_HISTORY_EXPIRY]</text>
+			<text>select * from [view_pallet_history_expiry]</text>
 		</statement>
 		<statement>
 			<id>JDBPalletHistory.selectWithSSCC</id>
@@ -17,7 +17,7 @@
 		</statement>
 		<statement>
 			<id>JDBPalletHistory.select</id>
-			<text>select * from [VIEW_PALLET_HISTORY]</text>
+			<text>select * from [view_pallet_history]</text>
 		</statement>
 		<statement>
 			<id>JDBPalletHistory.insertFromPallet</id>
@@ -786,7 +786,7 @@
 		</statement>
 		<statement>
 			<id>JDBPallet.selectWithExpiry</id>
-			<text>select * from [VIEW_PALLET_EXPIRY]</text>
+			<text>select * from [view_pallet_expiry]</text>
 		</statement>
 		<statement>
 			<id>JDBPallet.select</id>

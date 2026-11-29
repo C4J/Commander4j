@@ -30,13 +30,18 @@ package com.commander4j.interfaces;
 import java.awt.BorderLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.concurrent.ExecutionException;
 
 import javax.swing.DefaultListModel;
 
 import javax.swing.JOptionPane;
+import javax.swing.SwingWorker;
+import javax.swing.WindowConstants;
 
 import javax.swing.event.InternalFrameAdapter;
 import javax.swing.event.InternalFrameEvent;
+
+import org.apache.logging.log4j.Logger;
 
 import com.commander4j.db.JDBLanguage;
 import com.commander4j.gui.JButton4j;
@@ -59,45 +64,50 @@ public class JInternalFrameInterfaceControl extends javax.swing.JInternalFrame
 
 	final JToggleButton4j startToggleButton = new JToggleButton4j(Common.icon_ok_16x16);
 	private boolean threadsRunning = false;
+	private boolean transitioning = false;
 	private DefaultListModel<String> model = new DefaultListModel<String>();
 	private JDBLanguage lang = new JDBLanguage(Common.selectedHostID, Common.sessionID);
+	private final Logger logger = org.apache.logging.log4j.LogManager.getLogger(JInternalFrameInterfaceControl.class);
 	InterfaceThread interfaceThread;
 
 	public JInternalFrameInterfaceControl()
 	{
 		super();
+
+		// Closing is routed through closeRequested() : the frame must stay open
+		// if the user answers No, and while running threads are being stopped
+		setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 		addInternalFrameListener(new InternalFrameAdapter()
 		{
 			public void internalFrameClosing(final InternalFrameEvent e)
 			{
-				if (ConfirmExit() == true)
-				{
-					dispose();
-				}
+				closeRequested();
 			}
 		});
 		initGUI();
 		interfaceThread = new InterfaceThread(Common.selectedHostID, Common.sessionID);
 	}
 
-	private boolean ConfirmExit()
+	private void closeRequested()
 	{
-		boolean result = false;
+		if (transitioning)
+		{
+			JUtility.errorBeep();
+			return;
+		}
+
 		int question = JOptionPane.showConfirmDialog(Common.mainForm, "Close Interface ?", "Confirm", JOptionPane.YES_NO_OPTION, 0, Common.icon_confirm_16x16);
 		if (question == 0)
 		{
 			if (threadsRunning)
 			{
-				shutdownThreads();
-				result = true;
-
+				changeThreadState(false, true);
 			}
 			else
 			{
-				result = true;
+				dispose();
 			}
 		}
-		return result;
 	}
 
 	private void updateStatusLog(String text)
@@ -105,32 +115,106 @@ public class JInternalFrameInterfaceControl extends javax.swing.JInternalFrame
 		String time = JUtility.now();
 
 		int pos = Status.getModel().getSize();
-		int lastIndex = pos - 1;
 		model.add(pos, time + " " + text);
 		Status.setSelectedIndex(pos);
-		if (lastIndex >= 0)
-		{
-			Status.ensureIndexIsVisible(pos);
-		}
-		com.commander4j.util.JWait.milliSec(100);
+		Status.ensureIndexIsVisible(pos);
 	}
 
-	private void startupThreads()
+	private void setTransitioning(boolean state)
 	{
-
-		interfaceThread.startupThreads();
-		threadsRunning = true;
+		transitioning = state;
+		startToggleButton.setEnabled(state == false);
+		jButtonCancel.setEnabled(state == false);
 	}
 
-	private void shutdownThreads()
+	// The toggle follows what actually happened, not what was clicked
+	private void syncStartButton()
 	{
-
+		startToggleButton.setSelected(threadsRunning);
 		if (threadsRunning)
 		{
-
-			interfaceThread.shutdownThreads();
-			threadsRunning = false;
+			startToggleButton.setText(lang.get("btn_Interface_Stop"));
 		}
+		else
+		{
+			startToggleButton.setText(lang.get("btn_Interface_Start"));
+		}
+	}
+
+	// InterfaceThread.startupThreads() / shutdownThreads() sleep and wait for
+	// threads to end (stopping takes over 6 seconds), so they run on a
+	// SwingWorker with both buttons disabled until the change has completed
+	private void changeThreadState(final boolean start, final boolean closeWhenDone)
+	{
+		setTransitioning(true);
+
+		if (start)
+		{
+			updateStatusLog("Starting threads.");
+		}
+		else
+		{
+			updateStatusLog("Stopping threads.");
+		}
+
+		new SwingWorker<Void, Void>()
+		{
+			@Override
+			protected Void doInBackground()
+			{
+				if (start)
+				{
+					interfaceThread.startupThreads();
+				}
+				else
+				{
+					interfaceThread.shutdownThreads();
+				}
+				return null;
+			}
+
+			@Override
+			protected void done()
+			{
+				try
+				{
+					get();
+					threadsRunning = start;
+					if (start)
+					{
+						updateStatusLog("Threads started.");
+					}
+					else
+					{
+						updateStatusLog("Threads stopped.");
+					}
+				}
+				catch (InterruptedException ex)
+				{
+					Thread.currentThread().interrupt();
+				}
+				catch (ExecutionException ex)
+				{
+					logger.error("Interface thread state change failed", ex.getCause());
+					if (start)
+					{
+						updateStatusLog("Start failed : " + ex.getCause());
+					}
+					else
+					{
+						updateStatusLog("Stop failed : " + ex.getCause());
+					}
+				}
+
+				syncStartButton();
+				setTransitioning(false);
+
+				if (closeWhenDone && threadsRunning == false)
+				{
+					dispose();
+				}
+			}
+		}.execute();
 	}
 
 	private void initGUI()
@@ -138,7 +222,7 @@ public class JInternalFrameInterfaceControl extends javax.swing.JInternalFrame
 		try
 		{
 			this.setPreferredSize(new java.awt.Dimension(637, 311));
-			this.setBounds(25, 25, 592 + Common.LFAdjustWidth, 305 + Common.LFAdjustHeight);
+			this.setBounds(25, 25, 592, 285);
 			setVisible(true);
 			this.setTitle("Message Processing");
 			this.setClosable(true);
@@ -152,17 +236,13 @@ public class JInternalFrameInterfaceControl extends javax.swing.JInternalFrame
 			jButtonCancel = new JButton4j(Common.icon_close_16x16);
 			jDesktopPane1.add(jButtonCancel);
 			jButtonCancel.setText(lang.get("btn_Close"));
-			jButtonCancel.setBounds(307, 225, 195, 32);
+			jButtonCancel.setBounds(279, 218, 162, 32);
 			jButtonCancel.setMnemonic(java.awt.event.KeyEvent.VK_C);
 			jButtonCancel.addActionListener(new ActionListener()
 			{
 				public void actionPerformed(ActionEvent evt)
 				{
-					if (ConfirmExit() == true)
-					{
-						shutdownThreads();
-						dispose();
-					}
+					closeRequested();
 				}
 			});
 
@@ -171,25 +251,11 @@ public class JInternalFrameInterfaceControl extends javax.swing.JInternalFrame
 			{
 				public void actionPerformed(final ActionEvent e)
 				{
-
-					if (startToggleButton.isSelected())
-					{
-						startToggleButton.setText(lang.get("btn_Interface_Stop"));
-						updateStatusLog("Starting threads.");
-						startupThreads();
-						updateStatusLog("Threads started.");
-					}
-					else
-					{
-						startToggleButton.setText(lang.get("btn_Interface_Start"));
-						updateStatusLog("Stopping threads.");
-						shutdownThreads();
-						updateStatusLog("Threads stopped.");
-					}
+					changeThreadState(startToggleButton.isSelected(), false);
 				}
 			});
 			startToggleButton.setText(lang.get("btn_Interface_Start"));
-			startToggleButton.setBounds(100, 225, 195, 32);
+			startToggleButton.setBounds(115, 218, 162, 32);
 			jDesktopPane1.add(startToggleButton);
 
 			JScrollPane4j scrollPane = new JScrollPane4j(JScrollPane4j.List);
@@ -200,7 +266,6 @@ public class JInternalFrameInterfaceControl extends javax.swing.JInternalFrame
 				Status = new JList4j<String>(model);
 				scrollPane.setViewportView(Status);
 				Status.setFocusable(false);
-				Status.setEnabled(false);
 			}
 
 		}

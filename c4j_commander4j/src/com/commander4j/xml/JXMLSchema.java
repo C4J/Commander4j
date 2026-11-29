@@ -1,6 +1,5 @@
 package com.commander4j.xml;
 
-import java.awt.Rectangle;
 
 /**
  * @author David Garratt
@@ -33,6 +32,8 @@ import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.util.LinkedList;
 
+import javax.swing.SwingUtilities;
+
 import com.commander4j.app.JVersion;
 import com.commander4j.db.JDBDDL;
 import com.commander4j.gui.JLabel4j_status;
@@ -49,7 +50,7 @@ public class JXMLSchema
 	}
 
 
-	public static LinkedList<JDBDDL> loadDDLStatements(String driver, String directory,JLabel4j_status commandLabel) {
+	public static LinkedList<JDBDDL> loadDDLStatements(String driver, String directory,final JLabel4j_status commandLabel) {
 
 		// String Description = "";
 		String Text = "";
@@ -64,18 +65,24 @@ public class JXMLSchema
 			String filename = directory + formatter.format(ver) + ".xml";
 
 
-			commandLabel.setText("Please wait, loading SQL commands from "+formatter.format(ver) + ".xml");
-			Rectangle progressRect = commandLabel.getBounds();
-			progressRect.x = 0;
-			progressRect.y = 0;
-			commandLabel.paintImmediately(progressRect);
-			try
+			// Called from a background thread by Setup4j : the label is then
+			// updated through the event dispatch thread.
+			final String loadingText = "Please wait, loading SQL commands from "+formatter.format(ver) + ".xml";
+			if (SwingUtilities.isEventDispatchThread())
 			{
-				Thread.sleep(10);
-			} catch (InterruptedException ie)
-			{
+				commandLabel.setText(loadingText);
+				commandLabel.paintImmediately(0, 0, commandLabel.getWidth(), commandLabel.getHeight());
 			}
-
+			else
+			{
+				SwingUtilities.invokeLater(new Runnable()
+				{
+					public void run()
+					{
+						commandLabel.setText(loadingText);
+					}
+				});
+			}
 			JXMLDocument xmltest = new JXMLDocument(filename);
 			@SuppressWarnings("unused")
 			int counter = 0;

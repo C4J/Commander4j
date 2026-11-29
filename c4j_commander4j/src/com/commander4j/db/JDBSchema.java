@@ -28,12 +28,12 @@ package com.commander4j.db;
  */
 
 
-import java.awt.Rectangle;
 import java.sql.Statement;
 import java.util.LinkedList;
 
 import javax.swing.JOptionPane;
 import javax.swing.JProgressBar;
+import javax.swing.SwingUtilities;
 
 import com.commander4j.app.JVersion;
 import com.commander4j.gui.JLabel4j_status;
@@ -216,19 +216,49 @@ public class JDBSchema {
 		return result;
 	}
 
-	public boolean executeDDL(LinkedList<JDBDDL> ddl, JProgressBar progress, JLabel4j_status commandLabel)
+	/**
+	 * Applies a screen update on the event dispatch thread : at once if that is
+	 * the calling thread, otherwise posted to it.
+	 */
+	private static void updateScreen(Runnable update)
+	{
+		if (SwingUtilities.isEventDispatchThread())
+		{
+			update.run();
+		}
+		else
+		{
+			SwingUtilities.invokeLater(update);
+		}
+	}
+
+	/**
+	 * Executes the schema statements. Setup4j calls this from a background
+	 * thread so that its window stays live during a long update ; the progress
+	 * bar and status label are then updated through the event dispatch thread.
+	 * If called on the event dispatch thread itself the two components are
+	 * painted at once, as before.
+	 */
+	public boolean executeDDL(LinkedList<JDBDDL> ddl, final JProgressBar progress, final JLabel4j_status commandLabel)
 	{
 		Statement stmtupdate;
 		boolean result = true;
-		int sze = ddl.size();
+		final int sze = ddl.size();
+		final boolean onEventThread = SwingUtilities.isEventDispatchThread();
 		String command = "";
 
 		if (sze > 0)
 		{
 
-			progress.setMinimum(0);
-			progress.setMaximum(sze - 1);
-			progress.setStringPainted(true);
+			updateScreen(new Runnable()
+			{
+				public void run()
+				{
+					progress.setMinimum(0);
+					progress.setMaximum(sze - 1);
+					progress.setStringPainted(true);
+				}
+			});
 			try
 			{
 				stmtupdate = hst.getConnection(getSessionID()).createStatement();
@@ -238,22 +268,22 @@ public class JDBSchema {
 					try
 					{
 						command = (ddl.get(l).getText().trim());
-						progress.setValue(l);
-						commandLabel.setText(command.toLowerCase());
-						Rectangle progressRect = progress.getBounds();
-						progressRect.x = 0;
-						progressRect.y = 0;
-						progress.paintImmediately(progressRect);
-						progressRect = commandLabel.getBounds();
-						progressRect.x = 0;
-						progressRect.y = 0;
-						commandLabel.paintImmediately(progressRect);
-						try
+
+						final int progressValue = l;
+						final String commandText = command.toLowerCase();
+						updateScreen(new Runnable()
 						{
-							Thread.sleep(10);
-						} catch (InterruptedException ie)
-						{
-						}
+							public void run()
+							{
+								progress.setValue(progressValue);
+								commandLabel.setText(commandText);
+								if (onEventThread)
+								{
+									progress.paintImmediately(0, 0, progress.getWidth(), progress.getHeight());
+									commandLabel.paintImmediately(0, 0, commandLabel.getWidth(), commandLabel.getHeight());
+								}
+							}
+						});
 
 						if (command.equalsIgnoreCase("null") == false)
 						{
@@ -261,7 +291,7 @@ public class JDBSchema {
 //							{
 //								logger.debug(command);
 //							}
-						    stmtupdate.executeUpdate(ddl.get(l).getText());
+							stmtupdate.executeUpdate(ddl.get(l).getText());
 							hst.getConnection(getSessionID()).commit();
 						}
 						ddl.get(l).setError("Success");
@@ -279,7 +309,13 @@ public class JDBSchema {
 				setErrorMessage(ex.getMessage());
 			}
 		}
-		commandLabel.setText("");
+		updateScreen(new Runnable()
+		{
+			public void run()
+			{
+				commandLabel.setText("");
+			}
+		});
 		return result;
 	}
 

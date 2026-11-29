@@ -28,6 +28,7 @@ public class JDialogSetupPassword extends JDialog
 
 	private String password;
 	private String setupPassword;
+	private boolean authenticated = false;
 	private JButton4j btn_login;
 	private JButton4j btn_close;
 	private JPasswordField fld_password;
@@ -88,6 +89,13 @@ public class JDialogSetupPassword extends JDialog
 		setVisible(true);
 	}
 	
+	// Cancel and the title bar close both leave this false; the caller decides
+	// what an unauthenticated result means
+	public boolean isAuthenticated()
+	{
+		return authenticated;
+	}
+
 	private class ButtonHandler implements ActionListener
 	{
 		public void actionPerformed(ActionEvent event)
@@ -99,6 +107,7 @@ public class JDialogSetupPassword extends JDialog
 
 				if (password.equals(setupPassword))
 				{
+					authenticated = true;
 					dispose();
 				}
 				else
@@ -111,7 +120,7 @@ public class JDialogSetupPassword extends JDialog
 
 			if (event.getSource() == btn_close)
 			{
-					System.exit(0);
+					dispose();
 			}
 		}
 	}

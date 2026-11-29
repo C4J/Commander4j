@@ -349,8 +349,27 @@ public class JDBPalletHistory
 
 		try
 		{
-			PreparedStatement stmtupdate;
-			stmtupdate = Common.hostList.getHost(getHostID()).getConnection(getSessionID()).prepareStatement(Common.hostList.getHost(getHostID()).getSqlstatements().getSQL("JDBPalletHistory.write"));
+			insertNoCommit();
+			Common.hostList.getHost(getHostID()).getConnection(getSessionID()).commit();
+			result = true;
+		} catch (SQLException e)
+		{
+			setErrorMessage(e.getMessage());
+		}
+
+		return result;
+	}
+
+	/**
+	 * Inserts the history row but does NOT commit and does NOT swallow the
+	 * SQLException. For callers (JDBPallet.confirm / Unconfirm) which need the
+	 * history row and the pallet update to be a single unit of work. The caller
+	 * owns the commit or rollback.
+	 */
+	void insertNoCommit() throws SQLException
+	{
+		try (PreparedStatement stmtupdate = Common.hostList.getHost(getHostID()).getConnection(getSessionID()).prepareStatement(Common.hostList.getHost(getHostID()).getSqlstatements().getSQL("JDBPalletHistory.write")))
+		{
 			stmtupdate.setLong(1, getTransactionRef());
 			stmtupdate.setString(2, getTransactionType());
 			stmtupdate.setString(3, getTransactionSubtype());
@@ -379,16 +398,7 @@ public class JDBPalletHistory
 			stmtupdate.setString(24,getPallet().getEquipmentType());
 			stmtupdate.execute();
 			stmtupdate.clearParameters();
-			Common.hostList.getHost(getHostID()).getConnection(getSessionID()).commit();
-			stmtupdate.close();
-			stmtupdate.close();
-			result = true;
-		} catch (SQLException e)
-		{
-			setErrorMessage(e.getMessage());
 		}
-
-		return result;
 	}
 
 }

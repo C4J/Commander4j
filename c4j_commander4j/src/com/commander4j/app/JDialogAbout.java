@@ -123,7 +123,7 @@ public class JDialogAbout extends javax.swing.JDialog
 
 			jDesktopPane1 = new JDesktopPane4j();
 
-			jDesktopPane1.setBounds(0, 0, 404, 334);
+			jDesktopPane1.setBounds(0, 0, 408, 334);
 			this.getContentPane().add(jDesktopPane1);
 			jDesktopPane1.setPreferredSize(new java.awt.Dimension(403, 231));
 			jDesktopPane1.setLayout(null);
@@ -241,7 +241,7 @@ public class JDialogAbout extends javax.swing.JDialog
 
 			JLabel4j_std labelLogo = new JLabel4j_std("New label");
 			labelLogo.setIcon(new ImageIcon(System.getProperty("user.dir") + File.separator + "images" + File.separator + "16x16" + File.separator + "about.jpg"));
-			labelLogo.setBounds(2, 2, 404, 141);
+			labelLogo.setBounds(1, 2, 408, 141);
 			jDesktopPane1.add(labelLogo);
 
 			this.setSize(403, 368);

@@ -31,7 +31,7 @@ public class JVersion
 {
 
 	public static String getProgramVersion() {
-		return "12.78";
+		return "12.80";
 	}
 
 	public static Double getProgramVersionValue() {

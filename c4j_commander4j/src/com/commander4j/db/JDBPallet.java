@@ -563,19 +563,20 @@ public class JDBPallet
 		setConfirmed(false);
 	}
 
-	public Boolean rapidConfirm()
+	/**
+	 * Sets confirmed = 'Y' on the pallet row. Does NOT commit and does NOT
+	 * swallow the SQLException - the caller owns the commit or rollback.
+	 *
+	 * @return number of rows updated (0 = not found or already confirmed)
+	 */
+	private int rapidConfirmNoCommit() throws SQLException
 	{
-		Boolean result = false;
+		// update app_pallet set confirmed = 'Y', date_of_manufacture = ?,
+		// date_updated = ?, updated_by_user_id = ? where sscc = ? and
+		// confirmed = 'N'
 
-		try
+		try (PreparedStatement stmtupdate = Common.hostList.getHost(getHostID()).getConnection(getSessionID()).prepareStatement(Common.hostList.getHost(getHostID()).getSqlstatements().getSQL("JDBPallet.rapidConfirm")))
 		{
-			// update app_pallet set confirmed = 'Y', date_of_manufacture = ?,
-			// date_updated = ?, updated_by_user_id = ? where sscc = ? and
-			// confirmed = 'N'
-
-			PreparedStatement stmtupdate;
-			stmtupdate = Common.hostList.getHost(getHostID()).getConnection(getSessionID()).prepareStatement(Common.hostList.getHost(getHostID()).getSqlstatements().getSQL("JDBPallet.rapidConfirm"));
-
 			stmtupdate.setTimestamp(1, getDateOfManufacture());
 
 			setDateUpdated(JUtility.getSQLDateTime());
@@ -588,36 +589,22 @@ public class JDBPallet
 
 			int rows = stmtupdate.executeUpdate();
 
-			if (rows == 1)
-			{
-				result = true;
-			}
-
 			stmtupdate.clearParameters();
-			Common.hostList.getHost(getHostID()).getConnection(getSessionID()).commit();
-			stmtupdate.close();
 
+			return rows;
 		}
-		catch (SQLException e)
-		{
-			setErrorMessage(e.getMessage());
-		}
-
-		return result;
 	}
 
-	public Boolean rapidUnConfirm()
+	/**
+	 * Sets confirmed = 'N' on the pallet row. Does NOT commit and does NOT
+	 * swallow the SQLException - the caller owns the commit or rollback.
+	 *
+	 * @return number of rows updated (0 = not found or not confirmed)
+	 */
+	private int rapidUnConfirmNoCommit() throws SQLException
 	{
-		Boolean result = false;
-
-		try
+		try (PreparedStatement stmtupdate = Common.hostList.getHost(getHostID()).getConnection(getSessionID()).prepareStatement(Common.hostList.getHost(getHostID()).getSqlstatements().getSQL("JDBPallet.rapidUnConfirm")))
 		{
-
-			// Change Pallet Confirmed status
-
-			PreparedStatement stmtupdate;
-			stmtupdate = Common.hostList.getHost(getHostID()).getConnection(getSessionID()).prepareStatement(Common.hostList.getHost(getHostID()).getSqlstatements().getSQL("JDBPallet.rapidUnConfirm"));
-
 			setDateUpdated(JUtility.getSQLDateTime());
 			stmtupdate.setTimestamp(1, getDateUpdated());
 
@@ -628,22 +615,124 @@ public class JDBPallet
 
 			int rows = stmtupdate.executeUpdate();
 
-			if (rows == 1)
-			{
-				result = true;
-			}
-
 			stmtupdate.clearParameters();
-			Common.hostList.getHost(getHostID()).getConnection(getSessionID()).commit();
-			stmtupdate.close();
 
+			return rows;
 		}
-		catch (SQLException e)
+	}
+
+	/**
+	 * Changes the confirmed flag on APP_PALLET and writes the matching PROD DEC
+	 * CONFIRM / UNCONFIRM row to APP_PALLET_HISTORY as ONE unit of work : both
+	 * are committed together or neither is.
+	 * <p>
+	 * Previously these were two separate commits, so a failed history insert
+	 * left the pallet flagged with no audit row and no error reported.
+	 * <p>
+	 * This code is shared by the desktop, the web applications and the
+	 * interface, so it never shows a dialog and never blocks for long : a SQL
+	 * failure is rolled back and retried at most 3 times with a pause of 100 to
+	 * 300 ms. Failure is reported by the return value, getErrorMessage() and
+	 * the log only.
+	 *
+	 * @param confirming
+	 *            true = confirm, false = unconfirm
+	 * @return true if the flag update and the history row were both committed
+	 */
+	private boolean changeConfirmedWithHistory(boolean confirming)
+	{
+		final int maxAttempts = 3;
+		final String subtype = confirming ? "CONFIRM" : "UNCONFIRM";
+
+		boolean result = false;
+		boolean retry = false;
+		int attempt = 1;
+		String failure = "";
+		Random generator = new Random();
+
+		JDBPalletHistory ph = new JDBPalletHistory(getHostID(), getSessionID());
+
+		// The transaction ref must be obtained BEFORE the unit of work starts.
+		// generateNewTransactionRef() commits (JDBControl.update), which would
+		// otherwise commit the flag update on its own.
+
+		long txn = getTransactionRef();
+
+		if (txn == 0)
 		{
-			setErrorMessage(e.getMessage());
+			txn = ph.generateNewTransactionRef();
+			setTransactionRef(txn);
+		}
+
+		do
+		{
+			retry = false;
+
+			try
+			{
+				int rows = confirming ? rapidConfirmNoCommit() : rapidUnConfirmNoCommit();
+
+				if (rows == 1)
+				{
+					ph.setTransactionRef(txn);
+					ph.setTransactionType("PROD DEC");
+					ph.setTransactionSubtype(subtype);
+					ph.setTransactionDate(JUtility.getSQLDateTime());
+					ph.setPallet(this);
+					ph.insertNoCommit();
+
+					Common.hostList.getHost(getHostID()).getConnection(getSessionID()).commit();
+
+					result = true;
+				}
+				else
+				{
+					// Nothing updated - pallet missing or the flag was changed
+					// by another session. Not an error worth retrying.
+					failure = "SSCC " + getSSCC() + (confirming ? " not found or already confirmed." : " not found or not confirmed.");
+					rollbackQuietly();
+				}
+			}
+			catch (SQLException e)
+			{
+				failure = "SSCC " + getSSCC() + " " + subtype + " failed : " + String.valueOf(e.getMessage());
+
+				logger.error(subtype + " SSCC [" + getSSCC() + "] Transaction Ref [" + txn + "] attempt " + attempt + " of " + maxAttempts + " failed : " + String.valueOf(e.getMessage()));
+
+				// Explicit rollback : Oracle (deadlock) and MySQL (lock wait
+				// timeout) only undo the failed statement, which would leave
+				// the flag update pending on this connection.
+				rollbackQuietly();
+
+				if (attempt < maxAttempts)
+				{
+					attempt++;
+					retry = true;
+					JWait.milliSec(100 + generator.nextInt(201));
+				}
+			}
+		}
+		while (retry);
+
+		if (result == false)
+		{
+			logger.error(failure);
+			setErrorMessage(failure);
 		}
 
 		return result;
+	}
+
+	private void rollbackQuietly()
+	{
+		try
+		{
+			Common.hostList.getHost(getHostID()).getConnection(getSessionID()).rollback();
+		}
+		catch (SQLException e)
+		{
+			logger.error("Rollback failed for SSCC [" + getSSCC() + "] : " + String.valueOf(e.getMessage()));
+		}
 	}
 
 	/**
@@ -667,14 +756,15 @@ public class JDBPallet
 		{
 			if (getProcessOrderObj(true).getStatus().equals("Ready") || getProcessOrderObj(true).getStatus().equals("Running"))
 			{
+				// Bean flag set first : getDateOfManufacture() returns null
+				// for an unconfirmed pallet and the history row snapshots it.
 				setConfirmed(true);
 
-				if (rapidConfirm() == true)
+				if (changeConfirmedWithHistory(true) == true)
 				{
 
 					result = true;
 					setErrorMessage("");
-					writePalletHistory(getTransactionRef(), "PROD DEC", "CONFIRM");
 
 					logger.debug(getSSCC() + " confirmed.");
 
@@ -690,7 +780,10 @@ public class JDBPallet
 				}
 				else
 				{
-					logger.error("Error confirming SSCC [" + getSSCC());
+					// Nothing was committed - put the bean back in step with
+					// the database so a later update() cannot write 'Y'.
+					setConfirmed(false);
+					logger.error("Error confirming SSCC [" + getSSCC() + "] " + getErrorMessage());
 				}
 			}
 			else
@@ -715,12 +808,11 @@ public class JDBPallet
 			if (getProcessOrderObj(true).getStatus().equals("Ready") || getProcessOrderObj(true).getStatus().equals("Running"))
 			{
 
-				if (rapidUnConfirm() == true)
+				if (changeConfirmedWithHistory(false) == true)
 				{
 
 					result = true;
 					setErrorMessage("");
-					writePalletHistory(getTransactionRef(), "PROD DEC", "UNCONFIRM");
 
 					logger.debug(getSSCC() + " Unconfirmed.");
 
@@ -737,7 +829,7 @@ public class JDBPallet
 				}
 				else
 				{
-					logger.error("Error Unconfirming SSCC [" + getSSCC());
+					logger.error("Error Unconfirming SSCC [" + getSSCC() + "] " + getErrorMessage());
 				}
 			}
 			else
@@ -2104,7 +2196,13 @@ public class JDBPallet
 			ph.setTransactionSubtype(transactionSubtye);
 			ph.setTransactionDate(JUtility.getSQLDateTime());
 			ph.setPallet(this);
-			ph.write();
+
+			if (ph.write() == false)
+			{
+				// Callers do not check for this, so make sure it is at least
+				// findable in the log with enough detail to repair the audit trail.
+				logger.error("Pallet history NOT written. SSCC [" + getSSCC() + "] Transaction Ref [" + txn + "] Type [" + transactionType + "] Subtype [" + transactionSubtye + "] : " + ph.getErrorMessage());
+			}
 		}
 		else
 		{

@@ -215,7 +215,7 @@ public class JDBWTContainerCode
 
 		try
 		{
-			stmt = Common.hostList.getHost(getHostID()).getConnection(getSessionID()).prepareStatement(Common.hostList.getHost(getHostID()).getSqlstatements().getSQL("JDBWTContainerCode.geContainerCodes"));
+			stmt = Common.hostList.getHost(getHostID()).getConnection(getSessionID()).prepareStatement(Common.hostList.getHost(getHostID()).getSqlstatements().getSQL("JDBWTContainerCode.getContainerCodes"));
 			stmt.setFetchSize(250);
 			rs = stmt.executeQuery();
 

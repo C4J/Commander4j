@@ -1,19 +1,28 @@
 package com.commander4j.cfg;
 
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Cursor;
+import java.awt.Desktop;
 import java.awt.GraphicsConfiguration;
 import java.awt.GraphicsDevice;
 import java.awt.Rectangle;
+import java.awt.desktop.QuitStrategy;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.LinkedList;
 import java.util.TimeZone;
+import java.util.concurrent.ExecutionException;
 
 import javax.swing.ButtonGroup;
 import javax.swing.ComboBoxModel;
@@ -22,11 +31,13 @@ import javax.swing.ImageIcon;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
+import javax.swing.LayoutFocusTraversalPolicy;
 import javax.swing.ListModel;
 import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.WindowConstants;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
@@ -171,6 +182,8 @@ public class JFrameHostAdmin extends JFrame
 	private JPasswordField4j setupPasswordField = new JPasswordField4j(JDBUser.field_password);
 	private JPasswordField4j verifyPasswordField = new JPasswordField4j(JDBUser.field_password);
 	private JProgressBar4j progressBar = new JProgressBar4j();
+	private boolean schemaUpdateRunning = false;
+	private boolean glassPaneReady = false;
 	private JRadioButton4j rdbtnAutomatic = new JRadioButton4j("AUTOMATIC");
 	private JRadioButton4j rdbtnManual = new JRadioButton4j("MANUAL");
 	private JScrollPane4j jScrollPane1 = new JScrollPane4j(JScrollPane4j.List);
@@ -311,6 +324,92 @@ public class JFrameHostAdmin extends JFrame
 
 	}
 
+	// The default policy orders by screen row, which puts the Database Date
+	// Time and Update URL fields between Setup Password and Verify Password.
+	// This keeps the default order but moves Verify Password to directly
+	// follow Setup Password.
+	private class PasswordPairTraversalPolicy extends LayoutFocusTraversalPolicy
+	{
+		private static final long serialVersionUID = 1;
+
+		// The text fields on this form are flagged as focus cycle roots. With
+		// implicit down-cycle traversal left on, the policy asks each field
+		// for its own default component, gets the field itself back and Tab
+		// never leaves it.
+		PasswordPairTraversalPolicy()
+		{
+			setImplicitDownCycleTraversal(false);
+		}
+
+		private boolean pairAvailable(Container root)
+		{
+			return root == desktopPane && accept(setupPasswordField) && accept(verifyPasswordField);
+		}
+
+		@Override
+		public Component getComponentAfter(Container root, Component comp)
+		{
+			if (pairAvailable(root) == false)
+			{
+				return super.getComponentAfter(root, comp);
+			}
+
+			if (comp == setupPasswordField)
+			{
+				return verifyPasswordField;
+			}
+
+			if (comp == verifyPasswordField)
+			{
+				return super.getComponentAfter(root, setupPasswordField);
+			}
+
+			Component result = super.getComponentAfter(root, comp);
+
+			if (result == verifyPasswordField)
+			{
+				result = super.getComponentAfter(root, verifyPasswordField);
+			}
+
+			return result;
+		}
+
+		@Override
+		public Component getComponentBefore(Container root, Component comp)
+		{
+			if (pairAvailable(root) == false)
+			{
+				return super.getComponentBefore(root, comp);
+			}
+
+			if (comp == verifyPasswordField)
+			{
+				return setupPasswordField;
+			}
+
+			if (comp == setupPasswordField)
+			{
+				return super.getComponentBefore(root, setupPasswordField);
+			}
+
+			Component result = super.getComponentBefore(root, comp);
+
+			if (result == verifyPasswordField)
+			{
+				result = super.getComponentBefore(root, verifyPasswordField);
+			}
+			else
+			{
+				if (result == setupPasswordField)
+				{
+					result = verifyPasswordField;
+				}
+			}
+
+			return result;
+		}
+	}
+
 	private void setHostsFilename(String name)
 	{
 		hostsFilename = name;
@@ -363,12 +462,19 @@ public class JFrameHostAdmin extends JFrame
 
 		initGUI();
 
+		// JDesktopPane is its own focus cycle root with its own policy, so the
+		// policy goes on the desktop pane; one set on the frame is never consulted
+		desktopPane.setFocusTraversalPolicy(new PasswordPairTraversalPolicy());
+
 		getHosts();
 
 		if (Common.setupPassword.equals("") == false)
 		{
 			JDialogSetupPassword u = new JDialogSetupPassword(Setup.hostadmin, Common.setupPassword);
-			u.setModal(true);
+			if (u.isAuthenticated() == false)
+			{
+				System.exit(0);
+			}
 		}
 
 		populateList("");
@@ -740,6 +846,348 @@ public class JFrameHostAdmin extends JFrame
 
 	}
 
+	/**
+	 * Locks the window while the schema update runs on its background thread.
+	 * The glass pane takes the mouse and keyboard, so nothing on the form can
+	 * be changed mid-update, but Swing stays free to repaint the window.
+	 */
+	private void setSchemaUpdateRunning(boolean running)
+	{
+		Component glass = getGlassPane();
+
+		if (glassPaneReady == false)
+		{
+			glassPaneReady = true;
+			glass.addMouseListener(new MouseAdapter()
+			{
+			});
+			glass.addKeyListener(new KeyAdapter()
+			{
+				public void keyPressed(KeyEvent evt)
+				{
+					evt.consume();
+				}
+
+				public void keyReleased(KeyEvent evt)
+				{
+					evt.consume();
+				}
+
+				public void keyTyped(KeyEvent evt)
+				{
+					evt.consume();
+				}
+			});
+			glass.setFocusable(true);
+			glass.setFocusTraversalKeysEnabled(false);
+			glass.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+		}
+
+		schemaUpdateRunning = running;
+		glass.setVisible(running);
+
+		if (running)
+		{
+			glass.requestFocusInWindow();
+		}
+	}
+
+	private void applyHostChanges()
+	{
+		if (jComboBoxjdbcTimeZone.getSelectedIndex() > 0)
+		{
+			jCheckBoxUseTimeZoneInConnect.setSelected(true);
+		}
+
+		if (jCheckBoxUseTimeZoneInConnect.isSelected() == true && jComboBoxjdbcTimeZone.getSelectedIndex() == -1)
+		{
+			jCheckBoxUseTimeZoneInConnect.setSelected(false);
+		}
+
+		if (jCheckBoxUseTimeZoneInConnect.isSelected() == false && jComboBoxjdbcTimeZone.getSelectedIndex() > 0)
+		{
+			jComboBoxjdbcTimeZone.setSelectedIndex(0);
+		}
+
+		int j = jListHosts.getSelectedIndex();
+		JHost hst = setHostData();
+
+		hostList.set(j, hst);
+		setEditable(false);
+		populateList("");
+		jButtonApply.setEnabled(false);
+		jButtonCancel.setEnabled(false);
+
+		setSaveButtonState(true);
+		jButtonTest.setEnabled(true);
+		jListHosts.setSelectedIndex(j);
+	}
+
+	private boolean saveHosts()
+	{
+		boolean result = false;
+
+		String pass1 = "";
+		String pass2 = "";
+		pass1 = String.valueOf(setupPasswordField.getPassword());
+		pass2 = String.valueOf(verifyPasswordField.getPassword());
+
+		if (pass1.equals(pass2))
+		{
+
+			String splash;
+			if (jCheckBoxSplash.isSelected())
+			{
+				splash = "Y";
+			}
+			else
+			{
+				splash = "N";
+			}
+
+			if (JXMLHost.validateServiceHostPresent(hostList) == false)
+			{
+				JOptionPane.showMessageDialog(Setup.hostadmin, "No host has been assigned to the interface service.", "Warning", JOptionPane.WARNING_MESSAGE);
+			}
+
+			JXMLHost.writeHosts(hostsFilename, hostList, splash, jTextFieldUpdateURL.getText(), getUpdateMode(), jTextField4jInstallDir.getText(), pass1, jTextField4jHostVersion.getText(), jTextField4jHostUpdatePath.getText(),
+					jCheckBoxSingleInstance.isSelected(), Integer.valueOf(jTextFieldSingleInstancePort.getText()));
+			jButtonSave.setEnabled(false);
+			jButtonUndo.setEnabled(false);
+			result = true;
+		}
+		else
+		{
+			JOptionPane.showMessageDialog(Setup.hostadmin, "Setup password has been changed but failed verification - please check.", "Error", JOptionPane.ERROR_MESSAGE);
+		}
+
+		return result;
+	}
+
+	// Unsaved work is either confirmed changes waiting for Save Configuration
+	// or typed changes waiting for Confirm Changes
+	private boolean saveChangesBeforeOpen()
+	{
+		boolean result = true;
+
+		if (jButtonSave.isEnabled() || jButtonApply.isEnabled())
+		{
+			int n = JOptionPane.showConfirmDialog(JFrameHostAdmin.this, "Save changes before opening another hosts file ?", "Confirm", JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE, Common.icon_confirm_16x16);
+
+			if (n == JOptionPane.YES_OPTION)
+			{
+				if (jButtonApply.isEnabled() && jListHosts.getSelectedIndex() >= 0)
+				{
+					applyHostChanges();
+				}
+				result = saveHosts();
+			}
+			else
+			{
+				if (n != JOptionPane.NO_OPTION)
+				{
+					result = false;
+				}
+			}
+		}
+
+		return result;
+	}
+
+	// The password prompt belongs here and not in JXMLHost / JHostList, which
+	// are shared with the desktop, interfaces and web apps and must not prompt
+	private void openHostsFile(String filename)
+	{
+		String previousFilename = hostsFilename;
+		boolean opened = false;
+
+		try
+		{
+			setHostsFilename(filename);
+			getHosts();
+			opened = true;
+		}
+		catch (RuntimeException ex)
+		{
+			logger.error("Unable to open hosts file [" + filename + "]", ex);
+			JUtility.errorBeep();
+			JOptionPane.showMessageDialog(JFrameHostAdmin.this, "Unable to open [" + filename + "] as a hosts file.", "Error", JOptionPane.ERROR_MESSAGE);
+		}
+
+		if (opened && Common.setupPassword.equals("") == false)
+		{
+			JDialogSetupPassword u = new JDialogSetupPassword(JFrameHostAdmin.this, Common.setupPassword);
+			opened = u.isAuthenticated();
+		}
+
+		if (opened == false)
+		{
+			setHostsFilename(previousFilename);
+			getHosts();
+		}
+
+		populateList("");
+		jButtonApply.setEnabled(false);
+		jButtonCancel.setEnabled(false);
+		setSaveButtonState(false);
+	}
+
+	private void closeRequested()
+	{
+		if (schemaUpdateRunning)
+		{
+			JUtility.errorBeep();
+			int dialogResult = JOptionPane.showConfirmDialog(JFrameHostAdmin.this, "A schema update is still running.\n\nAbandon it and close ?\n\nThe database schema will be left part updated !", "Warning", JOptionPane.YES_NO_OPTION, 0, Common.icon_confirm_16x16);
+
+			if (dialogResult != JOptionPane.YES_OPTION)
+			{
+				return;
+			}
+			logger.debug("JFrameHostAdmin closed - running schema update abandoned");
+		}
+		else
+		{
+			logger.debug("JFrameHostAdmin closed");
+		}
+		System.exit(0);
+	}
+
+	/**
+	 * Loads and executes the schema statements on a background thread so that
+	 * Swing can repaint the window during a long update. Everything that
+	 * follows (error dialog, version updates, messages, disconnect) runs back
+	 * on the event dispatch thread in done(), in the same order as before.
+	 */
+	private void runSchemaUpdate(final JHost hst, final JDBSchema schema, final JDBUpdateRequest updrst)
+	{
+		final String driver = jTextFieldDriver.getText();
+		final String directory = "xml/schema/" + Common.hostList.getHost(Common.selectedHostID).getDatabaseParameters().getjdbcDriver() + "/";
+
+		jLabel_Status.setText("Loading SQL commands, please wait....");
+		setSchemaUpdateRunning(true);
+
+		SwingWorker<Boolean, Void> worker = new SwingWorker<Boolean, Void>()
+		{
+			private LinkedList<JDBDDL> cmds = new LinkedList<JDBDDL>();
+
+			@Override
+			protected Boolean doInBackground() throws Exception
+			{
+				cmds = JXMLSchema.loadDDLStatements(driver, directory, jLabel_Status);
+
+				if (cmds.size() > 0)
+				{
+					return Boolean.valueOf(schema.executeDDL(cmds, progressBar, jLabel_Status));
+				}
+
+				return Boolean.TRUE;
+			}
+
+			@Override
+			protected void done()
+			{
+				setSchemaUpdateRunning(false);
+
+				boolean ddlOk;
+
+				try
+				{
+					ddlOk = get().booleanValue();
+				}
+				catch (Exception e)
+				{
+					Throwable cause = (e instanceof ExecutionException) ? e.getCause() : e;
+					logger.error("Schema update failed", cause);
+					jLabel_Status.setText("");
+					JUtility.errorBeep();
+					JOptionPane.showMessageDialog(Setup.hostadmin, "Schema update failed [" + String.valueOf(cause) + "]", "Connection to (" + hst.getSiteDescription() + ")", JOptionPane.ERROR_MESSAGE);
+					checkVersions();
+					Common.hostList.getHost(Common.selectedHostID).disconnect(Common.sessionID);
+					return;
+				}
+
+				boolean updateCtrl = false;
+				if (cmds.size() > 0)
+				{
+					if (ddlOk)
+					{
+						updateCtrl = true;
+
+					}
+					else
+					{
+						JUtility.errorBeep();
+						JDialogDMLErrors dmlerrs = new JDialogDMLErrors(Setup.hostadmin, cmds, updrst);
+						dmlerrs.setModal(true);
+						int ignoreDDLErrors = JOptionPane.showConfirmDialog(Setup.hostadmin, "Ignore Errors and set SCHEMA version to " + String.valueOf(updrst.schema_NEWVersion) + " ?", "Connection to (" + hst.getSiteDescription() + ")",
+								JOptionPane.YES_NO_OPTION, 0, Common.icon_confirm_16x16);
+
+						if (ignoreDDLErrors == 0)
+						{
+							updateCtrl = true;
+						}
+					}
+				}
+				else
+				{
+					JOptionPane.showMessageDialog(Setup.hostadmin, "No DDL Commands found", "Connection to (" + hst.getSiteDescription() + ")", JOptionPane.WARNING_MESSAGE);
+
+				}
+
+				if (updateCtrl)
+				{
+					JDBControl ctrl = new JDBControl(Common.selectedHostID, Common.sessionID);
+					if (ctrl.getProperties("SCHEMA VERSION"))
+					{
+						ctrl.setKeyValue(String.valueOf(updrst.schema_NEWVersion));
+						ctrl.update();
+					}
+					else
+					{
+						ctrl.create("SCHEMA VERSION", String.valueOf(updrst.schema_NEWVersion), "Schema Version");
+					}
+					JOptionPane.showMessageDialog(Setup.hostadmin, "Schema Version now set to " + String.valueOf(JVersion.getSchemaVersion()), "Control Table", JOptionPane.INFORMATION_MESSAGE);
+
+				}
+
+				finishUpdate(updrst);
+			}
+		};
+
+		worker.execute();
+	}
+
+	/**
+	 * Last part of the AUTO Update : program version, refresh of the version
+	 * display and disconnect.
+	 */
+	private void finishUpdate(JDBUpdateRequest updrst)
+	{
+		if (updrst.program_updateRequired)
+		{
+			JDBControl ctrl = new JDBControl(Common.selectedHostID, Common.sessionID);
+
+			if (ctrl.getProperties("PROGRAM VERSION"))
+			{
+				ctrl.setKeyValue(JVersion.getProgramVersion());
+				ctrl.update();
+			}
+			else
+			{
+				ctrl.create("PROGRAM VERSION", JVersion.getProgramVersion(), "Program Version");
+			}
+
+			if (ctrl.getProperties("PROGRAM VERSION"))
+			{
+				JOptionPane.showMessageDialog(Setup.hostadmin, "Program Version now set to " + JVersion.getProgramVersion(), "Control Table", JOptionPane.INFORMATION_MESSAGE);
+			}
+
+		}
+
+		checkVersions();
+		Common.hostList.getHost(Common.selectedHostID).disconnect(Common.sessionID);
+	}
+
 	private void checkVersions()
 	{
 		String result = "";
@@ -821,7 +1269,23 @@ public class JFrameHostAdmin extends JFrame
 
 			getContentPane().add(desktopPane);
 
-			setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+			// Closing is routed through closeRequested() so a running schema
+			// update is not abandoned without asking
+			setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+			addWindowListener(new WindowAdapter()
+			{
+				public void windowClosing(WindowEvent evt)
+				{
+					closeRequested();
+				}
+			});
+
+			// macOS Cmd+Q : close the window (and so ask) instead of exiting the
+			// JVM directly
+			if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_QUIT_STRATEGY))
+			{
+				Desktop.getDesktop().setQuitStrategy(QuitStrategy.CLOSE_ALL_WINDOWS);
+			}
 
 			this.setTitle("Host Administration " + JVersion.getProgramVersion());
 
@@ -888,33 +1352,7 @@ public class JFrameHostAdmin extends JFrame
 			{
 				public void actionPerformed(ActionEvent evt)
 				{
-					if (jComboBoxjdbcTimeZone.getSelectedIndex() > 0)
-					{
-						jCheckBoxUseTimeZoneInConnect.setSelected(true);
-					}
-
-					if (jCheckBoxUseTimeZoneInConnect.isSelected() == true && jComboBoxjdbcTimeZone.getSelectedIndex() == -1)
-					{
-						jCheckBoxUseTimeZoneInConnect.setSelected(false);
-					}
-
-					if (jCheckBoxUseTimeZoneInConnect.isSelected() == false && jComboBoxjdbcTimeZone.getSelectedIndex() > 0)
-					{
-						jComboBoxjdbcTimeZone.setSelectedIndex(0);
-					}
-
-					int j = jListHosts.getSelectedIndex();
-					JHost hst = setHostData();
-
-					hostList.set(j, hst);
-					setEditable(false);
-					populateList("");
-					jButtonApply.setEnabled(false);
-					jButtonCancel.setEnabled(false);
-
-					setSaveButtonState(true);
-					jButtonTest.setEnabled(true);
-					jListHosts.setSelectedIndex(j);
+					applyHostChanges();
 				}
 			});
 
@@ -1002,8 +1440,7 @@ public class JFrameHostAdmin extends JFrame
 			{
 				public void actionPerformed(ActionEvent evt)
 				{
-					logger.debug("JFrameHostAdmin closed");
-					System.exit(0);
+					closeRequested();
 				}
 			});
 
@@ -1034,39 +1471,7 @@ public class JFrameHostAdmin extends JFrame
 			{
 				public void actionPerformed(ActionEvent evt)
 				{
-
-					String pass1 = "";
-					String pass2 = "";
-					pass1 = String.valueOf(setupPasswordField.getPassword());
-					pass2 = String.valueOf(verifyPasswordField.getPassword());
-
-					if (pass1.equals(pass2))
-					{
-
-						String splash;
-						if (jCheckBoxSplash.isSelected())
-						{
-							splash = "Y";
-						}
-						else
-						{
-							splash = "N";
-						}
-
-						if (JXMLHost.validateServiceHostPresent(hostList) == false)
-						{
-							JOptionPane.showMessageDialog(Setup.hostadmin, "No host has been assigned to the interface service.", "Warning", JOptionPane.WARNING_MESSAGE);
-						}
-
-						JXMLHost.writeHosts(hostsFilename, hostList, splash, jTextFieldUpdateURL.getText(), getUpdateMode(), jTextField4jInstallDir.getText(), pass1, jTextField4jHostVersion.getText(), jTextField4jHostUpdatePath.getText(),
-								jCheckBoxSingleInstance.isSelected(), Integer.valueOf(jTextFieldSingleInstancePort.getText()));
-						jButtonSave.setEnabled(false);
-						jButtonUndo.setEnabled(false);
-					}
-					else
-					{
-						JOptionPane.showMessageDialog(Setup.hostadmin, "Setup password has been changed but failed verification - please check.", "Error", JOptionPane.ERROR_MESSAGE);
-					}
+					saveHosts();
 				}
 			});
 
@@ -1700,55 +2105,10 @@ public class JFrameHostAdmin extends JFrame
 
 							if (continueUpdate == 0)
 							{
-
-								jLabel_Status.setText("Loading SQL commands, please wait....");
-								LinkedList<JDBDDL> cmds = new LinkedList<JDBDDL>();
-								cmds.clear();
-								cmds = JXMLSchema.loadDDLStatements(jTextFieldDriver.getText(), "xml/schema/" + Common.hostList.getHost(Common.selectedHostID).getDatabaseParameters().getjdbcDriver() + "/", jLabel_Status);
-								boolean updateCtrl = false;
-								if (cmds.size() > 0)
-								{
-									if (schema.executeDDL(cmds, progressBar, jLabel_Status) == true)
-									{
-										updateCtrl = true;
-
-									}
-									else
-									{
-										JUtility.errorBeep();
-										JDialogDMLErrors dmlerrs = new JDialogDMLErrors(Setup.hostadmin, cmds, updrst);
-										dmlerrs.setModal(true);
-										int ignoreDDLErrors = JOptionPane.showConfirmDialog(Setup.hostadmin, "Ignore Errors and set SCHEMA version to " + String.valueOf(updrst.schema_NEWVersion) + " ?", "Connection to (" + hst.getSiteDescription() + ")",
-												JOptionPane.YES_NO_OPTION, 0, Common.icon_confirm_16x16);
-
-										if (ignoreDDLErrors == 0)
-										{
-											updateCtrl = true;
-										}
-									}
-								}
-								else
-								{
-									JOptionPane.showMessageDialog(Setup.hostadmin, "No DDL Commands found", "Connection to (" + hst.getSiteDescription() + ")", JOptionPane.WARNING_MESSAGE);
-
-								}
-
-								if (updateCtrl)
-								{
-									JDBControl ctrl = new JDBControl(Common.selectedHostID, Common.sessionID);
-									if (ctrl.getProperties("SCHEMA VERSION"))
-									{
-										ctrl.setKeyValue(String.valueOf(updrst.schema_NEWVersion));
-										ctrl.update();
-									}
-									else
-									{
-										ctrl.create("SCHEMA VERSION", String.valueOf(updrst.schema_NEWVersion), "Schema Version");
-									}
-									JOptionPane.showMessageDialog(Setup.hostadmin, "Schema Version now set to " + String.valueOf(JVersion.getSchemaVersion()), "Control Table", JOptionPane.INFORMATION_MESSAGE);
-
-								}
-
+								// The schema statements run on a background thread ; the rest
+								// of this update continues in runSchemaUpdate() when it ends
+								runSchemaUpdate(hst, schema, updrst);
+								return;
 							}
 						}
 						else
@@ -1756,29 +2116,7 @@ public class JFrameHostAdmin extends JFrame
 							JOptionPane.showMessageDialog(Setup.hostadmin, "No Schema update Required", "Connection to (" + hst.getSiteDescription() + ")", JOptionPane.INFORMATION_MESSAGE);
 						}
 
-						if (updrst.program_updateRequired)
-						{
-							JDBControl ctrl = new JDBControl(Common.selectedHostID, Common.sessionID);
-
-							if (ctrl.getProperties("PROGRAM VERSION"))
-							{
-								ctrl.setKeyValue(JVersion.getProgramVersion());
-								ctrl.update();
-							}
-							else
-							{
-								ctrl.create("PROGRAM VERSION", JVersion.getProgramVersion(), "Program Version");
-							}
-
-							if (ctrl.getProperties("PROGRAM VERSION"))
-							{
-								JOptionPane.showMessageDialog(Setup.hostadmin, "Program Version now set to " + JVersion.getProgramVersion(), "Control Table", JOptionPane.INFORMATION_MESSAGE);
-							}
-
-						}
-
-						checkVersions();
-						Common.hostList.getHost(Common.selectedHostID).disconnect(Common.sessionID);
+						finishUpdate(updrst);
 					}
 				}
 			});
@@ -2051,6 +2389,10 @@ public class JFrameHostAdmin extends JFrame
 			{
 				public void actionPerformed(ActionEvent e)
 				{
+					if (saveChangesBeforeOpen() == false)
+					{
+						return;
+					}
 
 					JFileChooser chooser = new JFileChooser();
 					JFileFilterXML xmlFilter = new JFileFilterXML();
@@ -2062,9 +2404,7 @@ public class JFrameHostAdmin extends JFrame
 					int returnVal = chooser.showOpenDialog(jTextFieldUsername);
 					if (returnVal == JFileChooser.APPROVE_OPTION)
 					{
-						setHostsFilename(chooser.getSelectedFile().getAbsolutePath());
-						getHosts();
-						populateList("");
+						openHostsFile(chooser.getSelectedFile().getAbsolutePath());
 					}
 				}
 			});
