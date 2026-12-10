@@ -48,6 +48,7 @@ public class JQuantityInput extends JFormattedTextField
 	private static final long serialVersionUID = 1L;
     private static final Border EMPTY_BORDER = new LineBorder(Color.GRAY);
 	private boolean inError = false;
+	private boolean commitError = false;
 	
 	private void init()
 	{
@@ -79,6 +80,41 @@ public class JQuantityInput extends JFormattedTextField
 		return inError;
 	}
 	
+	/**
+	 * Push any text the user has typed but not yet committed into the field's value.
+	 *
+	 * JButton4j calls setFocusable(false), so clicking a button never moves focus off this
+	 * field and the normal focus-lost commit never happens. Code that reads getValue() from a
+	 * button handler must call this first or it will see the previous committed value.
+	 *
+	 * Invalid input keeps the previous value, as leaving the field would, and flags the field.
+	 *
+	 * @return true if the typed text was accepted.
+	 */
+	public boolean commitPendingEdit()
+	{
+		boolean result = true;
+
+		try
+		{
+			commitEdit();
+
+			if (commitError)
+			{
+				commitError = false;
+				inError(false);
+			}
+		}
+		catch (java.text.ParseException ex)
+		{
+			commitError = true;
+			inError(true);
+			result = false;
+		}
+
+		return result;
+	}
+
 	public BigDecimal getQuantity()
 	{
 		BigDecimal result;

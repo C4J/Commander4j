@@ -13,7 +13,7 @@
 		</statement>
 		<statement>
 			<id>JDBPalletHistory.selectWithSSCC</id>
-			<text>select * from app_pallet_history where sscc = ? order by transaction_ref desc</text>
+			<text>select * from {schema}app_pallet_history where sscc = ? order by transaction_ref desc</text>
 		</statement>
 		<statement>
 			<id>JDBPalletHistory.select</id>
@@ -21,16 +21,16 @@
 		</statement>
 		<statement>
 			<id>JDBPalletHistory.insertFromPallet</id>
-			<text>INSERT INTO APP_PALLET_HISTORY (TRANSACTION_REF,TRANSACTION_TYPE,TRANSACTION_SUBTYPE,TRANSACTION_DATE,SSCC,LOCATION_ID,MATERIAL,BATCH_NUMBER, PROCESS_ORDER,QUANTITY, UOM,DATE_OF_MANUFACTURE,STATUS,EAN,VARIANT,DESPATCH_NO,USER_ID,CONFIRMED,LAYERS,SSCC_EXPIRY_DATE,CUSTOMER_ID,MHN_NUMBER,DECISION,EQUIPMENT_TYPE) SELECT ? as TRANSACTION_REF,? as TRANSACTION_TYPE,? AS TRANSACTION_SUBTYPE,? AS TRANSACTION_DATE,SSCC,LOCATION_ID,MATERIAL,BATCH_NUMBER,PROCESS_ORDER,QUANTITY, UOM,DATE_OF_MANUFACTURE,STATUS,EAN,VARIANT,DESPATCH_NO,? AS USER_ID,CONFIRMED,LAYERS,SSCC_EXPIRY_DATE,CUSTOMER_ID,MHN_NUMBER,DECISION,EQUIPMENT_TYPE FROM APP_PALLET WHERE DESPATCH_NO = ?</text>
+			<text>INSERT INTO {schema}APP_PALLET_HISTORY (TRANSACTION_REF,TRANSACTION_TYPE,TRANSACTION_SUBTYPE,TRANSACTION_DATE,SSCC,LOCATION_ID,MATERIAL,BATCH_NUMBER, PROCESS_ORDER,QUANTITY, UOM,DATE_OF_MANUFACTURE,STATUS,EAN,VARIANT,DESPATCH_NO,USER_ID,CONFIRMED,LAYERS,SSCC_EXPIRY_DATE,CUSTOMER_ID,MHN_NUMBER,DECISION,EQUIPMENT_TYPE) SELECT ? as TRANSACTION_REF,? as TRANSACTION_TYPE,? AS TRANSACTION_SUBTYPE,? AS TRANSACTION_DATE,SSCC,LOCATION_ID,MATERIAL,BATCH_NUMBER,PROCESS_ORDER,QUANTITY, UOM,DATE_OF_MANUFACTURE,STATUS,EAN,VARIANT,DESPATCH_NO,? AS USER_ID,CONFIRMED,LAYERS,SSCC_EXPIRY_DATE,CUSTOMER_ID,MHN_NUMBER,DECISION,EQUIPMENT_TYPE FROM {schema}APP_PALLET WHERE DESPATCH_NO = ?</text>
 		</statement>
 		<statement>
 			<id>JDBPalletHistory.getReturnableBySSCC</id>
-			<text>select process_order,location_id,SUM(DECODE(transaction_type, 'ISSUE',quantity,-1 * quantity)) AS quantity,MAX(uom) AS uom from app_pallet_history where ((transaction_type = 'ISSUE' and transaction_subtype = 'TO' ) or (transaction_type = 'RETURN' and transaction_subtype = 'FROM' )) and sscc = ? group by process_order,location_id</text>
+			<text>select process_order,location_id,SUM(DECODE(transaction_type, 'ISSUE',quantity,-1 * quantity)) AS quantity,MAX(uom) AS uom from {schema}app_pallet_history where ((transaction_type = 'ISSUE' and transaction_subtype = 'TO' ) or (transaction_type = 'RETURN' and transaction_subtype = 'FROM' )) and sscc = ? group by process_order,location_id</text>
 		</statement>
 		<?JDBControl?>
 		<statement>
 			<id>JDBControl.lockRecord</id>
-			<text>update SYS_CONTROL set key_value = key_value where system_key = ?</text>
+			<text>update {schema}SYS_CONTROL set key_value = key_value where system_key = ?</text>
 		</statement>
 		<statement>
 			<id>JDBControl.create</id>
@@ -206,7 +206,7 @@
 		</statement>
 		<statement>
 			<id>JDBModule.getGroupsAssigned</id>
-			<text>select sg.* from SYS_GROUP_PERMISSIONS sgp, SYS_GROUPS sg where sgp.module_id = ? and sg.GROUP_ID = sgp.GROUP_ID order by sgp.group_id</text>
+			<text>select sg.* from {schema}SYS_GROUP_PERMISSIONS sgp, {schema}SYS_GROUPS sg where sgp.module_id = ? and sg.GROUP_ID = sgp.GROUP_ID order by sgp.group_id</text>
 		</statement>
 		<statement>
 			<id>JDBModule.getGroupsUnAssigned</id>
@@ -422,7 +422,7 @@
 		</statement>
 		<statement>
 			<id>JDBUserGroupMembership.getUsersAssignedtoGroup</id>
-			<text>select ugm.GROUP_ID,U.* from SYS_USER_GROUP_MEMBERSHIP ugm, SYS_USERS u where ugm.group_id=? and u.USER_ID = ugm.USER_ID</text>
+			<text>select ugm.GROUP_ID,U.* from {schema}SYS_USER_GROUP_MEMBERSHIP ugm, {schema}SYS_USERS u where ugm.group_id=? and u.USER_ID = ugm.USER_ID</text>
 		</statement>
 		<statement>
 			<id>JDBUserGroupMembership.isValidUserGroupMembership</id>
@@ -648,7 +648,7 @@
 		<?JDBProcessOrder?>
 		<statement>
 			<id>JDBProcessOrder.getResources</id>
-			<text>select distinct required_resource from APP_PROCESS_ORDER where required_resource > '' and required_resource not in (select required_resource from {schema}APP_AUTO_LABELLER_RESOURCES where line = ? and group_id = ?) order by required_resource</text>
+			<text>select distinct required_resource from {schema}APP_PROCESS_ORDER where required_resource is not null and required_resource not in (select required_resource from {schema}APP_AUTO_LABELLER_RESOURCES where line = ? and group_id = ?) order by required_resource</text>
 		</statement>
 		<statement>
 			<id>JDBProcessOrder.create</id>
@@ -684,11 +684,11 @@
 		</statement>
 		<statement>
 			<id>JDBProcessOrder.ViewResource</id>
-			<text>select * from VIEW_PROCESS_ORDER_RESOURCE</text>
+			<text>select * from {schema}VIEW_PROCESS_ORDER_RESOURCE</text>
 		</statement>
 		<statement>
 			<id>JDBProcessOrder.ViewResourceAlternate</id>
-			<text>select *,? AS BATCH_SUFFIX_OVERRIDE from VIEW_PROCESS_ORDER_RESOURCE where process_order=?</text>
+			<text>select *,? AS BATCH_SUFFIX_OVERRIDE from {schema}VIEW_PROCESS_ORDER_RESOURCE where process_order=?</text>
 		</statement>
 		<?JDBLocation?>
 		<statement>
@@ -726,11 +726,11 @@
 		<?JDBPallet?>
 		<statement>
 			<id>JDBPallet.rapidConfirm</id>
-			<text>update APP_PALLET set confirmed = 'Y', date_of_manufacture = ?, date_updated = ?, updated_by_user_id = ? where sscc = ? and confirmed = 'N'</text>
+			<text>update {schema}APP_PALLET set confirmed = 'Y', date_of_manufacture = ?, date_updated = ?, updated_by_user_id = ? where sscc = ? and confirmed = 'N'</text>
 		</statement>
 		<statement>
 			<id>JDBPallet.rapidUnConfirm</id>
-			<text>update APP_PALLET set confirmed = 'N', date_updated = ?, updated_by_user_id = ? where sscc = ? and confirmed = 'Y'</text>
+			<text>update {schema}APP_PALLET set confirmed = 'N', date_updated = ?, updated_by_user_id = ? where sscc = ? and confirmed = 'Y'</text>
 		</statement>
 		<statement>
 			<id>JDBPallet.getPalletProperties</id>
@@ -803,7 +803,7 @@
 		</statement>
 		<statement>
 			<id>JDBDespatch.equipment</id>
-			<text>select am.equipment_type,count(am.equipment_type) as total from APP_PALLET ap, APP_MATERIAL am where am.material = ap.material and ap.despatch_no = ? group by am.equipment_type</text>
+			<text>select am.equipment_type,count(am.equipment_type) as total from {schema}APP_PALLET ap, {schema}APP_MATERIAL am where am.material = ap.material and ap.despatch_no = ? group by am.equipment_type</text>
 		</statement>
 		<statement>
 			<id>JDBDespatch.delete</id>
@@ -851,15 +851,15 @@
 		</statement>
 		<statement>
 			<id>JDBDespatch.checkPalletBatchStatus</id>
-			<text>SELECT APP_PALLET.SSCC, APP_PALLET.STATUS "PALLET_STATUS", APP_PALLET.LOCATION_ID, APP_PALLET.DESPATCH_NO, APP_MATERIAL_BATCH.MATERIAL, APP_MATERIAL_BATCH.BATCH_NUMBER, APP_MATERIAL_BATCH.STATUS AS "BATCH_STATUS" FROM APP_PALLET, APP_MATERIAL_BATCH WHERE APP_MATERIAL_BATCH.MATERIAL = APP_PALLET.MATERIAL AND APP_MATERIAL_BATCH.BATCH_NUMBER = APP_PALLET.BATCH_NUMBER AND APP_PALLET.DESPATCH_NO = %1 AND ( APP_PALLET.STATUS NOT IN ( %2 ) OR APP_MATERIAL_BATCH.STATUS NOT IN ( %3 ) )</text>
+			<text>SELECT APP_PALLET.SSCC, APP_PALLET.STATUS "PALLET_STATUS", APP_PALLET.LOCATION_ID, APP_PALLET.DESPATCH_NO, APP_MATERIAL_BATCH.MATERIAL, APP_MATERIAL_BATCH.BATCH_NUMBER, APP_MATERIAL_BATCH.STATUS AS "BATCH_STATUS" FROM {schema}APP_PALLET, {schema}APP_MATERIAL_BATCH WHERE APP_MATERIAL_BATCH.MATERIAL = APP_PALLET.MATERIAL AND APP_MATERIAL_BATCH.BATCH_NUMBER = APP_PALLET.BATCH_NUMBER AND APP_PALLET.DESPATCH_NO = %1 AND ( APP_PALLET.STATUS NOT IN ( %2 ) OR APP_MATERIAL_BATCH.STATUS NOT IN ( %3 ) )</text>
 		</statement>
 		<statement>
 			<id>JDBDespatch.getDespatchPalletWrongLocationCount</id>
-			<text>select count(sscc) as pallet_count from APP_PALLET where despatch_no = ? and location_id &lt;> ?</text>
+			<text>select count(sscc) as pallet_count from {schema}APP_PALLET where despatch_no = ? and location_id &lt;> ?</text>
 		</statement>
 		<statement>
 			<id>JDBDespatch.updateTotalEquipment</id>
-			<text>update APP_DESPATCH set total_equipment = ? where despatch_no = ?</text>
+			<text>update {schema}APP_DESPATCH set total_equipment = ? where despatch_no = ?</text>
 		</statement>
 		<?JDBInterface?>
 		<statement>
@@ -893,11 +893,11 @@
 		</statement>
 		<statement>
 			<id>JDBInterfaceLog.archive1</id>
-			<text>delete from SYS_INTERFACE_LOG where FILENAME in (select FILENAME from SYS_INTERFACE_LOG where INTERFACE_DIRECTION = 'Input' and MESSAGE_STATUS = 'Success')</text>
+			<text>delete from {schema}SYS_INTERFACE_LOG where FILENAME in (select FILENAME from {schema}SYS_INTERFACE_LOG where INTERFACE_DIRECTION = 'Input' and MESSAGE_STATUS = 'Success')</text>
 		</statement>
 		<statement>
 			<id>JDBInterfaceLog.archive2</id>
-			<text>delete from SYS_INTERFACE_LOG where INTERFACE_DIRECTION = 'Output' and MESSAGE_STATUS = 'Success'</text>
+			<text>delete from {schema}SYS_INTERFACE_LOG where INTERFACE_DIRECTION = 'Output' and MESSAGE_STATUS = 'Success'</text>
 		</statement>
 		<?JDBInterfaceRequest?>
 		<statement>
@@ -1433,7 +1433,7 @@
 		</statement>
 		<statement>
 			<id>JDBPrinters.getPrintersForModule</id>
-			<text>SELECT SYS_PRINTERS.* FROM SYS_MODULES INNER JOIN SYS_PRINTERS ON SYS_PRINTERS.GROUP_ID = SYS_MODULES.GROUP_ID AND SYS_PRINTERS.LANGUAGE = SYS_MODULES.LANGUAGE AND SYS_PRINTERS.PRINTER_DPI = SYS_MODULES.PRINTER_DPI AND SYS_PRINTERS.ENABLE_DIRECT_PRINT = SYS_MODULES.ENABLE_DIRECT_PRINT AND SYS_PRINTERS.PRINTER_TYPE = SYS_MODULES.PRINTER_TYPE WHERE SYS_MODULES.MODULE_ID = ? AND SYS_PRINTERS.ENABLED = 'Y' AND SYS_MODULES.REPORT_TYPE = 'Label' AND SYS_PRINTERS.ENABLE_DIRECT_PRINT = 'Y' ORDER BY SYS_PRINTERS.PRINTER_ID ASC</text>
+			<text>SELECT SYS_PRINTERS.* FROM {schema}SYS_MODULES INNER JOIN {schema}SYS_PRINTERS ON SYS_PRINTERS.GROUP_ID = SYS_MODULES.GROUP_ID AND SYS_PRINTERS.LANGUAGE = SYS_MODULES.LANGUAGE AND SYS_PRINTERS.PRINTER_DPI = SYS_MODULES.PRINTER_DPI AND SYS_PRINTERS.ENABLE_DIRECT_PRINT = SYS_MODULES.ENABLE_DIRECT_PRINT AND SYS_PRINTERS.PRINTER_TYPE = SYS_MODULES.PRINTER_TYPE WHERE SYS_MODULES.MODULE_ID = ? AND SYS_PRINTERS.ENABLED = 'Y' AND SYS_MODULES.REPORT_TYPE = 'Label' AND SYS_PRINTERS.ENABLE_DIRECT_PRINT = 'Y' ORDER BY SYS_PRINTERS.PRINTER_ID ASC</text>
 		</statement>
 		<?JDBLabelData?>
 		<statement>
@@ -1926,11 +1926,11 @@
 		</statement>
 		<statement>
 			<id>JDBWTSampleHeader.update</id>
-			<text>update APP_WEIGHT_SAMPLE_HEADER set user_id = ?, workstation_id = ?, scale_id = ?, process_order = ?, required_resource = ?, customer_id = ?, material = ?, product_group = ?, container_code = ?, tare_weight = ?, tare_weight_uom = ?, nominal_weight = ?, nominal_weight_uom = ?, tne = ?, neg_t1 = ?, neg_t2 = ?, sample_size = ?, sample_count = ?, sample_mean = ?, sample_std_dev = ?, sample_t1_count = ?, sample_t2_count = ?, comments = ? where sample_point = ? and sample_date = ?</text>
+			<text>update {schema}APP_WEIGHT_SAMPLE_HEADER set user_id = ?, workstation_id = ?, scale_id = ?, process_order = ?, required_resource = ?, customer_id = ?, material = ?, product_group = ?, container_code = ?, tare_weight = ?, tare_weight_uom = ?, nominal_weight = ?, nominal_weight_uom = ?, tne = ?, neg_t1 = ?, neg_t2 = ?, sample_size = ?, sample_count = ?, sample_mean = ?, sample_std_dev = ?, sample_t1_count = ?, sample_t2_count = ?, comments = ? where sample_point = ? and sample_date = ?</text>
 		</statement>
 		<statement>
 			<id>JDBWTSampleHeader.updateComments</id>
-			<text>update APP_WEIGHT_SAMPLE_HEADER set comments = ? where sample_point = ? and sample_date = ?</text>
+			<text>update {schema}APP_WEIGHT_SAMPLE_HEADER set comments = ? where sample_point = ? and sample_date = ?</text>
 		</statement>
 		<statement>
 			<id>JDBWTSampleHeader.isValidSampleHeader</id>
@@ -1951,7 +1951,7 @@
 		</statement>
 		<statement>
 			<id>JDBWTSampleDetail.update</id>
-			<text>UPDATE APP_WEIGHT_SAMPLE_DETAIL SET SAMPLE_WEIGHT_DATE = ?, SAMPLE_GROSS_WEIGHT = ?, SAMPLE_NET_WEIGHT = ?, SAMPLE_TARE_WEIGHT = ?, SAMPLE_WEIGHT_UOM = ?, SAMPLE_T1_COUNT = ?, SAMPLE_T2_COUNT = ? WHERE SAMPLE_POINT = ? AND SAMPLE_DATE = ? AND SAMPLE_SEQUENCE = ?</text>
+			<text>UPDATE {schema}APP_WEIGHT_SAMPLE_DETAIL SET SAMPLE_WEIGHT_DATE = ?, SAMPLE_GROSS_WEIGHT = ?, SAMPLE_NET_WEIGHT = ?, SAMPLE_TARE_WEIGHT = ?, SAMPLE_WEIGHT_UOM = ?, SAMPLE_T1_COUNT = ?, SAMPLE_T2_COUNT = ? WHERE SAMPLE_POINT = ? AND SAMPLE_DATE = ? AND SAMPLE_SEQUENCE = ?</text>
 		</statement>
 		<statement>
 			<id>JDBWTSampleDetail.getSampleDetails</id>
@@ -2381,11 +2381,11 @@
 		</statement>
 		<statement>
 			<id>JDBEquipmentType.updatePallet</id>
-			<text>UPDATE APP_PALLET SET EQUIPMENT_TYPE = COALESCE((SELECT EQUIPMENT_TYPE FROM APP_MATERIAL WHERE APP_MATERIAL.MATERIAL = APP_PALLET.MATERIAL),'') WHERE COALESCE(APP_PALLET.EQUIPMENT_TYPE,'') = ''</text>
+			<text>UPDATE {schema}APP_PALLET SET EQUIPMENT_TYPE = (SELECT EQUIPMENT_TYPE FROM {schema}APP_MATERIAL WHERE APP_MATERIAL.MATERIAL = APP_PALLET.MATERIAL) WHERE APP_PALLET.EQUIPMENT_TYPE IS NULL</text>
 		</statement>
 		<statement>
 			<id>JDBEquipmentType.updatePalletHistory</id>
-			<text>UPDATE APP_PALLET_HISTORY SET EQUIPMENT_TYPE = COALESCE((SELECT EQUIPMENT_TYPE FROM APP_PALLET WHERE APP_PALLET.SSCC = APP_PALLET_HISTORY.SSCC AND APP_PALLET.EQUIPMENT_TYPE > '' ),'') WHERE COALESCE(APP_PALLET_HISTORY.EQUIPMENT_TYPE,'') = ''</text>
+			<text>UPDATE {schema}APP_PALLET_HISTORY SET EQUIPMENT_TYPE = (SELECT EQUIPMENT_TYPE FROM {schema}APP_PALLET WHERE APP_PALLET.SSCC = APP_PALLET_HISTORY.SSCC AND APP_PALLET.EQUIPMENT_TYPE IS NOT NULL) WHERE APP_PALLET_HISTORY.EQUIPMENT_TYPE IS NULL</text>
 		</statement>
 		<?JDBDespatchEquipmentType?>
 		<statement>
@@ -2481,7 +2481,7 @@
 		</statement>
 		<statement>
 			<id>JDBPalletSamples.update</id>
-			<text>update {schema}APP_PALLET_SAMPLES set sample_date=?,sample_reason = ?,defect_type = ?,defect_id = ?,leaking = ?, sample_comment=?, sample_quantity=?, user_id=?,sample_point = ?, id=?, lane_1=?, lane_1=2, lane_1=3, lane_1=4, lane_1=5 where sscc = ? and sample_sequence = ?</text>
+			<text>update {schema}APP_PALLET_SAMPLES set sample_date=?,sample_reason = ?,defect_type = ?,defect_id = ?,leaking = ?, sample_comment=?, sample_quantity=?, user_id=?,sample_point = ?, id=?, lane_1=?, lane_2=?, lane_3=?, lane_4=?, lane_5=? where sscc = ? and sample_sequence = ?</text>
 		</statement>
 		<statement>
 			<id>JDBPalletSamples.getProperties</id>
@@ -2674,7 +2674,7 @@
 		</statement>
 		<statement>
 			<id>JDBQMTrays.nextSequenceID</id>
-			<text>WITH seq AS (SELECT DISTINCT tray_sequence AS n FROM app_qm_panel_tray WHERE panel_id = ?),
+			<text>WITH seq AS (SELECT DISTINCT tray_sequence AS n FROM {schema}app_qm_panel_tray WHERE panel_id = ?),
 			bounds AS (SELECT NVL(MAX(n), 0) + 1 AS max_needed FROM seq),nums AS (SELECT LEVEL AS n FROM bounds CONNECT BY LEVEL &lt;= max_needed)
 			SELECT MIN(nums.n) AS next_sequence FROM nums LEFT JOIN seq ON seq.n = nums.n WHERE seq.n IS NULL
 			</text>
@@ -2714,7 +2714,7 @@
 		</statement>
 		<statement>
 			<id>JDBQMTraySamples.nextSequenceID</id>
-			<text>with recursive seq as ( select distinct sequence_id as n from app_qm_panel_tray_samples where tray_id = ? ), bounds as ( select coalesce(max(n), 0) + 1 as max_needed from seq ), nums as ( select 1 as n union all select n + 1 from nums join bounds where n &lt; bounds.max_needed ) select min(nums.n) as next_sequence from nums left join seq on seq.n = nums.n where seq.n is null;</text>
+			<text>WITH seq AS (SELECT DISTINCT sequence_id AS n FROM {schema}app_qm_panel_tray_samples WHERE tray_id = ?), bounds AS (SELECT NVL(MAX(n), 0) + 1 AS max_needed FROM seq), nums AS (SELECT LEVEL AS n FROM bounds CONNECT BY LEVEL &lt;= max_needed) SELECT MIN(nums.n) AS next_sequence FROM nums LEFT JOIN seq ON seq.n = nums.n WHERE seq.n IS NULL</text>
 		</statement>
 		<statement>
 			<id>JDBQMTraySamples.deleteByTrayID</id>
@@ -2772,7 +2772,7 @@
 		</statement>
 		<statement>
 			<id>JDBQMTrayResults.getByTrayID</id>
-			<text>select APP_QM_PANEL_TRAY_SAMPLES.tray_id, APP_QM_PANEL_TRAY_SAMPLES.sample_id, APP_QM_PANEL_TRAY_SAMPLES.sequence_id, APP_QM_PANEL_TRAY_SAMPLES.updated, APP_QM_PANEL_TRAY_SAMPLES.created, ? as user_id, ? as test_id, (select value from APP_QM_PANEL_TRAY_RESULTS where APP_QM_PANEL_TRAY_RESULTS.tray_id = APP_QM_PANEL_TRAY_SAMPLES.tray_id and APP_QM_PANEL_TRAY_RESULTS.sample_id = APP_QM_PANEL_TRAY_SAMPLES.sample_id and APP_QM_PANEL_TRAY_RESULTS.user_id = ? and test_id = ?) as 'value' from APP_QM_PANEL_TRAY_SAMPLES where tray_id = ? order by sequence_id</text>
+			<text>select APP_QM_PANEL_TRAY_SAMPLES.tray_id, APP_QM_PANEL_TRAY_SAMPLES.sample_id, APP_QM_PANEL_TRAY_SAMPLES.sequence_id, APP_QM_PANEL_TRAY_SAMPLES.updated, APP_QM_PANEL_TRAY_SAMPLES.created, ? as user_id, ? as test_id, (select value from {schema}APP_QM_PANEL_TRAY_RESULTS where APP_QM_PANEL_TRAY_RESULTS.tray_id = APP_QM_PANEL_TRAY_SAMPLES.tray_id and APP_QM_PANEL_TRAY_RESULTS.sample_id = APP_QM_PANEL_TRAY_SAMPLES.sample_id and APP_QM_PANEL_TRAY_RESULTS.user_id = ? and test_id = ?) as 'value' from {schema}APP_QM_PANEL_TRAY_SAMPLES where tray_id = ? order by sequence_id</text>
 		</statement>
 		<statement>
 			<id>JDBQMTrayResults.deleteByTrayID</id>
@@ -2865,198 +2865,198 @@
 		<?JDBBom?>
 		<statement>
 			<id>JDBBom.getRootUuid</id>
-			<text>SELECT * FROM APP_BOM where bom_id = ? and bom_version = ? and data_id = 'root'</text>
+			<text>SELECT * FROM {schema}APP_BOM where bom_id = ? and bom_version = ? and data_id = 'root'</text>
 		</statement>
 		<statement>
 			<id>JDBBom.getElementCount</id>
-			<text>SELECT * FROM APP_BOM WHERE parent_uuid = ? ORDER BY bom_sequence</text>
+			<text>SELECT * FROM {schema}APP_BOM WHERE parent_uuid = ? ORDER BY bom_sequence</text>
 		</statement>
 		<statement>
 			<id>JDBBom.getSequence</id>
-			<text>SELECT * FROM APP_BOM WHERE parent_uuid = ? ORDER BY bom_sequence</text>
+			<text>SELECT * FROM {schema}APP_BOM WHERE parent_uuid = ? ORDER BY bom_sequence</text>
 		</statement>
 		<statement>
 			<id>JDBBom.recurseBOM1</id>
-			<text>SELECT * from APP_BOM where uuid = ? ORDER BY bom_sequence</text>
+			<text>SELECT * from {schema}APP_BOM where uuid = ? ORDER BY bom_sequence</text>
 		</statement>
 		<statement>
 			<id>JDBBom.recurseBOM2</id>
-			<text>SELECT * from APP_BOM where parent_uuid = ? ORDER BY bom_sequence</text>
+			<text>SELECT * from {schema}APP_BOM where parent_uuid = ? ORDER BY bom_sequence</text>
 		</statement>
 		<statement>
 			<id>JDBBom.getChildUuids</id>
-			<text>SELECT * from APP_BOM where parent_uuid = ?</text>
+			<text>SELECT * from {schema}APP_BOM where parent_uuid = ?</text>
 		</statement>
 		<statement>
 			<id>JDBBom.getProperties</id>
-			<text>SELECT * from APP_BOM where uuid = ?</text>
+			<text>SELECT * from {schema}APP_BOM where uuid = ?</text>
 		</statement>
 		<statement>
 			<id>JDBBom.deleteBOM</id>
-			<text>DELETE from APP_BOM where bom_id = ? and bom_version = ?</text>
+			<text>DELETE from {schema}APP_BOM where bom_id = ? and bom_version = ?</text>
 		</statement>
 		<statement>
 			<id>JDBBom.deleteUuid</id>
-			<text>DELETE from APP_BOM where uuid = ?</text>
+			<text>DELETE from {schema}APP_BOM where uuid = ?</text>
 		</statement>
 		<statement>
 			<id>JDBBom.writeRecord</id>
-			<text>INSERT into APP_BOM (bom_id,bom_version,bom_sequence, data_id, data_type, data_string, data_decimal, data_date, data_timestamp, uuid, parent_uuid) VALUES (?,?, ?, ?, ?, ?, ?, ?, ?, ?, ?)</text>
+			<text>INSERT into {schema}APP_BOM (bom_id,bom_version,bom_sequence, data_id, data_type, data_string, data_decimal, data_date, data_timestamp, uuid, parent_uuid) VALUES (?,?, ?, ?, ?, ?, ?, ?, ?, ?, ?)</text>
 		</statement>
 		<statement>
 			<id>JDBBom.updateRecord</id>
-			<text>UPDATE APP_BOM SET data_string = ?,data_decimal = ?,data_date = ?,data_timestamp = ? WHERE uuid = ?</text>
+			<text>UPDATE {schema}APP_BOM SET data_string = ?,data_decimal = ?,data_date = ?,data_timestamp = ? WHERE uuid = ?</text>
 		</statement>
 		<statement>
 			<id>JDBBom.updateSequence</id>
-			<text>UPDATE APP_BOM SET bom_sequence = ? WHERE uuid = ?</text>
+			<text>UPDATE {schema}APP_BOM SET bom_sequence = ? WHERE uuid = ?</text>
 		</statement>
 		<?JDBBomDefaults?>
 		<statement>
 			<id>JDBBomDefaults.getProperties</id>
-			<text>SELECT * from APP_BOM_DEFAULTS where source_field = ? AND source_value = ? AND destination_field = ?</text>
+			<text>SELECT * from {schema}APP_BOM_DEFAULTS where source_field = ? AND source_value = ? AND destination_field = ?</text>
 		</statement>
 		<statement>
 			<id>JDBBomDefaults.delete</id>
-			<text>DELETE from APP_BOM_DEFAULTS where source_field = ? and source_value = ? and destination_field = ?</text>
+			<text>DELETE from {schema}APP_BOM_DEFAULTS where source_field = ? and source_value = ? and destination_field = ?</text>
 		</statement>
 		<statement>
 			<id>JDBBomDefaults.create</id>
-			<text>INSERT INTO APP_BOM_DEFAULTS (source_field,source_value,destination_field,destination_value) VALUES (?,?,?,?)</text>
+			<text>INSERT INTO {schema}APP_BOM_DEFAULTS (source_field,source_value,destination_field,destination_value) VALUES (?,?,?,?)</text>
 		</statement>
 		<statement>
 			<id>JDBBomDefaults.update</id>
-			<text>UPDATE APP_BOM_DEFAULTS SET destination_value = ? WHERE source_field = ? AND source_value = ? AND destination_field = ?</text>
+			<text>UPDATE {schema}APP_BOM_DEFAULTS SET destination_value = ? WHERE source_field = ? AND source_value = ? AND destination_field = ?</text>
 		</statement>
 		<?JDBBomElement?>
 		<statement>
 			<id>JDBBomElement.getProperties</id>
-			<text>SELECT * from APP_BOM_ELEMENTS where data_id = ?</text>
+			<text>SELECT * from {schema}APP_BOM_ELEMENTS where data_id = ?</text>
 		</statement>
 		<statement>
 			<id>JDBBomElement.delete</id>
-			<text>DELETE from APP_BOM_ELEMENTS where data_id = ?</text>
+			<text>DELETE from {schema}APP_BOM_ELEMENTS where data_id = ?</text>
 		</statement>
 		<statement>
 			<id>JDBBomElement.create</id>
-			<text>INSERT INTO APP_BOM_ELEMENTS (data_id,data_type,enable_edit,enable_create,enable_delete,enable_duplicate,enable_clipboard,enable_lookup,max_occur_level,lookup_sql,lookup_field,icon_filename,description) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)</text>
+			<text>INSERT INTO {schema}APP_BOM_ELEMENTS (data_id,data_type,enable_edit,enable_create,enable_delete,enable_duplicate,enable_clipboard,enable_lookup,max_occur_level,lookup_sql,lookup_field,icon_filename,description) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)</text>
 		</statement>
 		<statement>
 			<id>JDBBomElement.update</id>
-			<text>UPDATE APP_BOM_ELEMENTS SET data_type=?,enable_edit=?,enable_create=?,enable_delete=?,enable_duplicate=?,enable_clipboard=?,enable_lookup=?,max_occur_level=?,lookup_sql=?,lookup_field=?,icon_filename=?,description=? WHERE data_id=?</text>
+			<text>UPDATE {schema}APP_BOM_ELEMENTS SET data_type=?,enable_edit=?,enable_create=?,enable_delete=?,enable_duplicate=?,enable_clipboard=?,enable_lookup=?,max_occur_level=?,lookup_sql=?,lookup_field=?,icon_filename=?,description=? WHERE data_id=?</text>
 		</statement>
 		<statement>
 			<id>JDBBomElement.getList</id>
-			<text>SELECT * from APP_BOM_ELEMENTS order by data_id</text>
+			<text>SELECT * from {schema}APP_BOM_ELEMENTS order by data_id</text>
 		</statement>
 		<?JDBViewBomStructure?>
 		<statement>
 			<id>JDBViewBomStructure.getProperties</id>
-			<text>SELECT * from view_bom_structure where data_id = ? and parent_data_id = ?</text>
+			<text>SELECT * from {schema}view_bom_structure where data_id = ? and parent_data_id = ?</text>
 		</statement>
 		<statement>
 			<id>JDBViewBomStructure.getAllowedChildren</id>
-			<text>SELECT * from view_bom_structure where parent_data_id = ? order by data_id</text>
+			<text>SELECT * from {schema}view_bom_structure where parent_data_id = ? order by data_id</text>
 		</statement>
 		<statement>
 			<id>JDBViewBomStructure.getList</id>
-			<text>SELECT * from view_bom_structure order by parent_data_id,data_id</text>
+			<text>SELECT * from {schema}view_bom_structure order by parent_data_id,data_id</text>
 		</statement>
 		<?JDBBomStructure?>
 		<statement>
 			<id>JDBBomStructure.delete</id>
-			<text>DELETE from APP_BOM_STRUCTURE where data_id = ? and parent_data_id = ?</text>
+			<text>DELETE from {schema}APP_BOM_STRUCTURE where data_id = ? and parent_data_id = ?</text>
 		</statement>
 		<statement>
 			<id>JDBBomStructure.create</id>
-			<text>INSERT into APP_BOM_STRUCTURE ( data_id, parent_data_id) VALUES (?,?)</text>
+			<text>INSERT into {schema}APP_BOM_STRUCTURE ( data_id, parent_data_id) VALUES (?,?)</text>
 		</statement>
 		<statement>
 			<id>JDBBomStructure.update</id>
-			<text>UPDATE APP_BOM_STRUCTURE SET data_id = ?,parent_data_id = ? where data_id = ? and parent_data_id = ?</text>
+			<text>UPDATE {schema}APP_BOM_STRUCTURE SET data_id = ?,parent_data_id = ? where data_id = ? and parent_data_id = ?</text>
 		</statement>
 		<statement>
 			<id>JDBBomStructure.getList</id>
-			<text>SELECT * from app_bom_structure order by parent_data_id,data_id</text>
+			<text>SELECT * from {schema}app_bom_structure order by parent_data_id,data_id</text>
 		</statement>
 		<?JDBViewBomRecord?>
 		<statement>
 			<id>JDBViewBomRecord.getBomMaterials</id>
-			<text>SELECT * from view_bom where bom_id = ? and bom_version = ? and input_output = ? and stage = ?</text>
+			<text>SELECT * from {schema}view_bom where bom_id = ? and bom_version = ? and input_output = ? and stage = ?</text>
 		</statement>
 		<statement>
 			<id>JDBViewBomRecord.getBomStages</id>
-			<text>SELECT stage,bom_id,bom_version from view_bom where bom_id = ? and bom_version = ? group by stage,bom_id,bom_version</text>
+			<text>SELECT stage,bom_id,bom_version from {schema}view_bom where bom_id = ? and bom_version = ? group by stage,bom_id,bom_version</text>
 		</statement>
 		<statement>
 			<id>JDBViewBomRecord.isValidMaterialForLocation</id>
-			<text>SELECT * from view_bom where bom_id = ? and bom_version = ? and input_output = ? and stage = ? and material = ? and location_id = ?</text>
+			<text>SELECT * from {schema}view_bom where bom_id = ? and bom_version = ? and input_output = ? and stage = ? and material = ? and location_id = ?</text>
 		</statement>
 		<statement>
 			<id>JDBViewBomRecord.getValidtLocationsforMaterial</id>
-			<text>SELECT * from view_bom where bom_id = ? and bom_version = ? and input_output = ? and stage = ? and material = ?</text>
+			<text>SELECT * from {schema}view_bom where bom_id = ? and bom_version = ? and input_output = ? and stage = ? and material = ?</text>
 		</statement>
 		<statement>
 			<id>JDBViewBomRecord.getValidMaterialsForBOM</id>
-			<text>SELECT * from view_bom where bom_id = ? and bom_version = ? and input_output = ? and stage = ?</text>
+			<text>SELECT * from {schema}view_bom where bom_id = ? and bom_version = ? and input_output = ? and stage = ?</text>
 		</statement>
 		<statement>
 			<id>JDBViewBomRecord.isMaterialValidForBOM</id>
-			<text>SELECT * from view_bom where bom_id = ? and bom_version = ? and input_output = ? and stage = ? and material = ?</text>
+			<text>SELECT * from {schema}view_bom where bom_id = ? and bom_version = ? and input_output = ? and stage = ? and material = ?</text>
 		</statement>
 		<statement>
 			<id>JDBViewBomRecord.getIndex</id>
-			<text>SELECT * from view_bom where input_output = 'output' order by bom_id,bom_version</text>
+			<text>SELECT * from {schema}view_bom where input_output = 'output' order by bom_id,bom_version</text>
 		</statement>
 		<?JDBBomList?>
 		<statement>
 			<id>JDBBomList.getLocationIDs</id>
-			<text>SELECT ITEM FROM APP_BOM_LISTS WHERE LIST_ID = 'location_id' AND ITEM IS NOT NULL AND ENABLED = 'Y' ORDER BY SEQUENCE</text>
+			<text>SELECT ITEM FROM {schema}APP_BOM_LISTS WHERE LIST_ID = 'location_id' AND ITEM IS NOT NULL AND ENABLED = 'Y' ORDER BY SEQUENCE</text>
 		</statement>
 		<statement>
 			<id>JDBBomList.getValues</id>
-			<text>select * from APP_BOM_LISTS where list_id = ? and enabled = 'Y' order by sequence,item</text>
+			<text>select * from {schema}APP_BOM_LISTS where list_id = ? and enabled = 'Y' order by sequence,item</text>
 		</statement>
 		<statement>
 			<id>JDBBomList.getList</id>
-			<text>select * from APP_BOM_LISTS order by list_id,sequence,item</text>
+			<text>select * from {schema}APP_BOM_LISTS order by list_id,sequence,item</text>
 		</statement>
 		<statement>
 			<id>JDBBomList.getListIds</id>
-			<text>select * from APP_BOM_LISTS where enabled = ? order by list_id,sequence,item</text>
+			<text>select * from {schema}APP_BOM_LISTS where enabled = ? order by list_id,sequence,item</text>
 		</statement>
 		<statement>
 			<id>JDBBomList.create</id>
-			<text>insert into APP_BOM_LISTS (list_id,item,sequence,enabled) values (?,?,?,?)</text>
+			<text>insert into {schema}APP_BOM_LISTS (list_id,item,sequence,enabled) values (?,?,?,?)</text>
 		</statement>
 		<statement>
 			<id>JDBBomList.delete</id>
-			<text>delete from APP_BOM_LISTS where list_id = ? and item = ?</text>
+			<text>delete from {schema}APP_BOM_LISTS where list_id = ? and item = ?</text>
 		</statement>
 		<statement>
 			<id>JDBBomList.update</id>
-			<text>update APP_BOM_LISTS set sequence=?, enabled = ? where list_id = ? and item = ?</text>
+			<text>update {schema}APP_BOM_LISTS set sequence=?, enabled = ? where list_id = ? and item = ?</text>
 		</statement>
 		<statement>
 			<id>JDBBomList.getProperties</id>
-			<text>select * from APP_BOM_LISTS where list_id = ? and item = ?</text>
+			<text>select * from {schema}APP_BOM_LISTS where list_id = ? and item = ?</text>
 		</statement>
 		<?JDBWorkstationProperties?>
 		<statement>
 			<id>JDBWorkstationPreferences.create</id>
-			<text>insert into sys_workstation_prefs (workstation,module_id,device_type,printer_id) values (?,?,?,?)</text>
+			<text>insert into {schema}sys_workstation_prefs (workstation,module_id,device_type,printer_id) values (?,?,?,?)</text>
 		</statement>
 		<statement>
 			<id>JDBWorkstationPreferences.delete</id>
-			<text>delete from sys_workstation_prefs where workstation=? and module_id=?</text>
+			<text>delete from {schema}sys_workstation_prefs where workstation=? and module_id=?</text>
 		</statement>
 		<statement>
 			<id>JDBWorkstationPreferences.getProperties</id>
-			<text>select * from sys_workstation_prefs where workstation = ? and module_id = ?</text>
+			<text>select * from {schema}sys_workstation_prefs where workstation = ? and module_id = ?</text>
 		</statement>
 		<statement>
 			<id>JDBWorkstationPreferences.update</id>
-			<text>update sys_workstation_prefs set device_type = ?, printer_id=? where workstation = ? and module_id = ?</text>
+			<text>update {schema}sys_workstation_prefs set device_type = ?, printer_id=? where workstation = ? and module_id = ?</text>
 		</statement>
 	</jdbcDriver>
 </SQL>

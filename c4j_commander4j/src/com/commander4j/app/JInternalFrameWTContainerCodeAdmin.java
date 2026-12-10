@@ -198,7 +198,7 @@ public class JInternalFrameWTContainerCodeAdmin extends javax.swing.JInternalFra
 	{
 		JDBWTContainerCode samp = new JDBWTContainerCode(Common.selectedHostID, Common.sessionID);
 		JExcel export = new JExcel();
-		export.saveAs("container_codess.xls", samp.getContainerCodesDataResultSet(), Common.mainForm);
+		export.saveAs("container_codes.xls", samp.getContainerCodesDataResultSet(), Common.mainForm);
 		populateList("");
 	}
 

@@ -28,6 +28,7 @@ package com.commander4j.thread;
  */
 
 import java.io.File;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -51,6 +52,7 @@ public class InboundMessageCollectionThread extends Thread
 
 	private JFileIO mover = new JFileIO();
 	public static boolean recoveringFiles = false;
+	private HashSet<String> failedPaths = new HashSet<String>();
 
 	public InboundMessageCollectionThread(LinkedList<String> fromPathList, String toPath)
 	{
@@ -89,48 +91,79 @@ public class InboundMessageCollectionThread extends Thread
 			for (int x = 0; x < inputPathCount; x++)
 			{
 
-				inputPath = inputPathList.get(x) + java.io.File.separator;
-				dir = new File(inputPathList.get(x));
-				filenames = (List<File>) FileUtils.listFiles(dir, extensions, false);
-
-				if (filenames.size() > 0)
+				try
 				{
+					inputPath = inputPathList.get(x) + java.io.File.separator;
+					dir = new File(inputPathList.get(x));
 
-					recoveringFiles = true;
-					for (int i = filenames.size() - 1; i >= 0; i--)
+					// FileUtils.listFiles returns an empty list for a missing folder, so check for it explicitly.
+					if (dir.isDirectory() == false)
 					{
-						inputFile = inputPath + filenames.get(i).getName();
-
-						sizeFile = new File(inputFile);
-						size = FileUtils.sizeOf(sizeFile);
-						
-						if (size > 0)
+						if (failedPaths.add(inputPathList.get(x)))
 						{
-
-							renamedFile = inputPath + filenames.get(i).getName().replaceAll(".xml", ".lmx");
-
-							renamedOutputFile = Common.base_dir + java.io.File.separator + "xml" + java.io.File.separator + "interface" + java.io.File.separator + "recovery" + java.io.File.separator + filenames.get(i).getName().replaceAll(".xml", ".lmx");
-							outputFile = Common.base_dir + java.io.File.separator + "xml" + java.io.File.separator + "interface" + java.io.File.separator + "recovery" + java.io.File.separator + filenames.get(i).getName();
-
-							// If file already exists delete it.
-
-							logger.debug("Rename " + inputFile + " to " + renamedFile);
-							mover.move_File(inputFile, renamedFile);
-
-							logger.debug("Move " + renamedFile + " to " + renamedOutputFile);
-							mover.move_File(renamedFile, renamedOutputFile);
-
-							logger.debug("Rename " + renamedOutputFile + " to " + outputFile);
-							mover.move_File(renamedOutputFile, outputFile);
+							logger.error("Inbound input folder does not exist [" + inputPathList.get(x) + "]");
 						}
-
-						if (allDone)
-						{
-							logger.debug("fileCollectorThread closed.");
-							return;
-						}
+						continue;
 					}
+
+					filenames = (List<File>) FileUtils.listFiles(dir, extensions, false);
+
+					if (filenames.size() > 0)
+					{
+
+						recoveringFiles = true;
+						for (int i = filenames.size() - 1; i >= 0; i--)
+						{
+							inputFile = inputPath + filenames.get(i).getName();
+
+							sizeFile = new File(inputFile);
+							size = FileUtils.sizeOf(sizeFile);
+						
+							if (size > 0)
+							{
+
+								renamedFile = inputPath + filenames.get(i).getName().replaceAll(".xml", ".lmx");
+
+								renamedOutputFile = Common.base_dir + java.io.File.separator + "xml" + java.io.File.separator + "interface" + java.io.File.separator + "recovery" + java.io.File.separator + filenames.get(i).getName().replaceAll(".xml", ".lmx");
+								outputFile = Common.base_dir + java.io.File.separator + "xml" + java.io.File.separator + "interface" + java.io.File.separator + "recovery" + java.io.File.separator + filenames.get(i).getName();
+
+								// If file already exists delete it.
+
+								logger.debug("Rename " + inputFile + " to " + renamedFile);
+								mover.move_File(inputFile, renamedFile);
+
+								logger.debug("Move " + renamedFile + " to " + renamedOutputFile);
+								mover.move_File(renamedFile, renamedOutputFile);
+
+								logger.debug("Rename " + renamedOutputFile + " to " + outputFile);
+								mover.move_File(renamedOutputFile, outputFile);
+							}
+
+							if (allDone)
+							{
+								logger.debug("fileCollectorThread closed.");
+								return;
+							}
+						}
+						recoveringFiles = false;
+					}
+
+					if (failedPaths.remove(inputPathList.get(x)))
+					{
+						logger.info("Inbound file collection resumed for [" + inputPathList.get(x) + "]");
+					}
+				}
+				catch (Exception e)
+				{
+					// A missing or unreadable input folder must not end run() and stop collection for every interface.
+					// InboundMessageThread waits while recoveringFiles is true, so it must not be left set.
 					recoveringFiles = false;
+
+					// Logged once per path until it recovers, as this loop runs every second.
+					if (failedPaths.add(inputPathList.get(x)))
+					{
+						logger.error("Unable to collect inbound files from [" + inputPathList.get(x) + "] : " + e, e);
+					}
 				}
 
 			}

@@ -24,15 +24,15 @@
 		</statement>
 		<statement>
 			<id>view_pallet_expiry</id>
-			<text>VIEW_PALLET_EXPIRY</text>
+			<text>{schema}VIEW_PALLET_EXPIRY</text>
 		</statement>
 		<statement>
 			<id>view_pallet_history_expiry</id>
-			<text>VIEW_PALLET_HISTORY_EXPIRY</text>
+			<text>{schema}VIEW_PALLET_HISTORY_EXPIRY</text>
 		</statement>
 		<statement>
 			<id>view_pallet_history</id>
-			<text>VIEW_PALLET_HISTORY</text>
+			<text>{schema}VIEW_PALLET_HISTORY</text>
 		</statement>
 	</jdbcDriver>
 </SQL>

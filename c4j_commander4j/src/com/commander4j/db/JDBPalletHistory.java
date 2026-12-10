@@ -116,8 +116,7 @@ public class JDBPalletHistory
 			rs = query.getPreparedStatement().executeQuery();
 		} catch (SQLException e)
 		{
-			// TODO Auto-generated catch block
-			e.printStackTrace();
+			logger.error("getInterfacingData failed for transaction ref " + transactionRef + " [" + transactionType + "/" + transactionSubtype + "] : " + e.getMessage(), e);
 		}
 		return rs;
 	}

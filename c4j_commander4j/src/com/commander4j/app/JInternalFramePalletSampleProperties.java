@@ -867,6 +867,13 @@ public class JInternalFramePalletSampleProperties extends JInternalFrame
 
 			sampleProperties.setSampleQuantity(JUtility.stringToBigDecimal(jFormattedTextFieldSampleQuantity.getText().toString()));
 
+			// The Save button is not focusable, so commit a lane value that is still being typed.
+			jFormattedTextFieldLane1Quantity.commitPendingEdit();
+			jFormattedTextFieldLane2Quantity.commitPendingEdit();
+			jFormattedTextFieldLane3Quantity.commitPendingEdit();
+			jFormattedTextFieldLane4Quantity.commitPendingEdit();
+			jFormattedTextFieldLane5Quantity.commitPendingEdit();
+
 			sampleProperties.setLane1Quantity(JUtility.stringToBigDecimal(jFormattedTextFieldLane1Quantity.getValue().toString()));
 			sampleProperties.setLane2Quantity(JUtility.stringToBigDecimal(jFormattedTextFieldLane2Quantity.getValue().toString()));
 			sampleProperties.setLane3Quantity(JUtility.stringToBigDecimal(jFormattedTextFieldLane3Quantity.getValue().toString()));

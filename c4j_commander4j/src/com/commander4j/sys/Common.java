@@ -82,7 +82,7 @@ public class Common
 	public static HashMap<Integer, RenderColumnPrefs> defaultColumnPrefs = new HashMap<Integer, RenderColumnPrefs>();
 
 	public static String appDisplayName="Commander4j";
-	public static String appWebsite="http://www.commander4j.com";
+	public static String appWebsite="https://www.commander4j.com";
 	public static String appAuthor="David Garratt";
 	public static String appSupportEmail="support@commander4j.com";
 
