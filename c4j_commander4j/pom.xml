@@ -16,7 +16,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>25</maven.compiler.release>
 
-        <jasperreports.version>7.0.8</jasperreports.version>
+        <jasperreports.version>7.1.1</jasperreports.version>
         <batik.version>1.19</batik.version>
         <log4j.version>2.25.5</log4j.version>
         <jaxb.version>4.0.7</jaxb.version>

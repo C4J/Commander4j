@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE DDL SYSTEM "schema.dtd">
+<DDL>
+
+<!-- Schema 224 : grant the web (RF menu) panel grading modules to the PANEL group.            -->
+<!--              Schemas 216/217 created FRM_QM_PANEL_SCORES / _SETUP / _ADMIN and put them    -->
+<!--              under MENU_QM on the RF menu, but granted them to ADMIN only, so PANEL        -->
+<!--              members saw an empty Quality menu on the web.                                 -->
+<!--              Each insert is guarded: it does nothing where the PANEL group or the module   -->
+<!--              does not exist, or where the permission is already there. Identical on all    -->
+<!--              three platforms.                                                              -->
+
+<statement>
+INSERT INTO SYS_GROUP_PERMISSIONS (GROUP_ID, MODULE_ID) SELECT 'PANEL', 'MENU_QM' FROM SYS_GROUPS WHERE GROUP_ID = 'PANEL' AND EXISTS (SELECT 1 FROM SYS_MODULES WHERE MODULE_ID = 'MENU_QM') AND NOT EXISTS (SELECT 1 FROM SYS_GROUP_PERMISSIONS WHERE GROUP_ID = 'PANEL' AND MODULE_ID = 'MENU_QM')
+</statement>
+
+<statement>
+INSERT INTO SYS_GROUP_PERMISSIONS (GROUP_ID, MODULE_ID) SELECT 'PANEL', 'FRM_QM_PANEL_SCORES' FROM SYS_GROUPS WHERE GROUP_ID = 'PANEL' AND EXISTS (SELECT 1 FROM SYS_MODULES WHERE MODULE_ID = 'FRM_QM_PANEL_SCORES') AND NOT EXISTS (SELECT 1 FROM SYS_GROUP_PERMISSIONS WHERE GROUP_ID = 'PANEL' AND MODULE_ID = 'FRM_QM_PANEL_SCORES')
+</statement>
+
+<statement>
+INSERT INTO SYS_GROUP_PERMISSIONS (GROUP_ID, MODULE_ID) SELECT 'PANEL', 'FRM_QM_PANEL_SETUP' FROM SYS_GROUPS WHERE GROUP_ID = 'PANEL' AND EXISTS (SELECT 1 FROM SYS_MODULES WHERE MODULE_ID = 'FRM_QM_PANEL_SETUP') AND NOT EXISTS (SELECT 1 FROM SYS_GROUP_PERMISSIONS WHERE GROUP_ID = 'PANEL' AND MODULE_ID = 'FRM_QM_PANEL_SETUP')
+</statement>
+
+<statement>
+INSERT INTO SYS_GROUP_PERMISSIONS (GROUP_ID, MODULE_ID) SELECT 'PANEL', 'FRM_QM_PANEL_ADMIN' FROM SYS_GROUPS WHERE GROUP_ID = 'PANEL' AND EXISTS (SELECT 1 FROM SYS_MODULES WHERE MODULE_ID = 'FRM_QM_PANEL_ADMIN') AND NOT EXISTS (SELECT 1 FROM SYS_GROUP_PERMISSIONS WHERE GROUP_ID = 'PANEL' AND MODULE_ID = 'FRM_QM_PANEL_ADMIN')
+</statement>
+
+</DDL>

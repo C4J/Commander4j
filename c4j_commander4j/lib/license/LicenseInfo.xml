@@ -198,25 +198,25 @@
 
         <library>
             <description>Jackson Annotations</description>
-            <version>2.18.8</version>
+            <version>2.22</version>
             <type>Apache License 2.0</type>
         </library>
 
         <library>
             <description>Jackson Core</description>
-            <version>2.18.8</version>
+            <version>2.22.4</version>
             <type>Apache License 2.0</type>
         </library>
 
         <library>
             <description>Jackson Databind</description>
-            <version>2.18.8</version>
+            <version>2.22.4</version>
             <type>Apache License 2.0</type>
         </library>
 
         <library>
             <description>Jackson Dataformat XML</description>
-            <version>2.18.8</version>
+            <version>2.22.4</version>
             <type>Apache License 2.0</type>
         </library>
 
@@ -240,8 +240,8 @@
 
         <library>
             <description>Jasper Reports Library</description>
-            <version>7.0.8</version>
-            <type>Jasper Reports License</type>
+            <version>7.1.1</version>
+            <type>GNU Lesser General Public License V3</type>
         </library>
 
         <library>
@@ -324,7 +324,7 @@
 
         <library>
             <description>Woodstox Core</description>
-            <version>7.0.0</version>
+            <version>7.2.0</version>
             <type>Apache License 2.0</type>
         </library>
 
@@ -433,11 +433,6 @@
         <license>
             <type>ICU4J License</type>
             <filename>ICU4J license.txt</filename>
-        </license>
-
-        <license>
-            <type>Jasper Reports License</type>
-            <filename>js-jrlib-ce_7.0.8_license.txt</filename>
         </license>
 
         <license>
