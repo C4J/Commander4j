@@ -1083,24 +1083,11 @@ public class JDBUser
 			if (rs.next())
 			{
 				// setUserId(rs.getString("user_id"));
-				setPassword(rs.getString("password"));
-				setComment(rs.getString("user_comment"));
-				setEmailAddress(rs.getString("email_address"));
-				setLanguage(rs.getString("language_id"));
-				setLastLogin(rs.getTimestamp("last_logon"));
-				setPasswordExpires(rs.getString("password_expires"));
-				setPasswordChanged(rs.getTimestamp("last_password_change"));
-				setBadPasswordAttempts(rs.getInt("bad_password_attempts"));
-				setAccountLocked(rs.getString("account_locked"));
-				setAccountLockedDate(rs.getTimestamp("account_locked_date"));
-				setAccountEnabled(rs.getString("account_enabled"));
-				setPasswordChangeAllowed(rs.getString("password_change_allowed"));
-				setAccountExpires(rs.getString("account_expires"));
-				setAccountExpiryDate(rs.getTimestamp("account_expiry_date"));
-				setPasswordVersion(rs.getInt("password_version"));
-				setPasswordChangeRequired(rs.getString("password_change_required"));
-				setPasswordEncrypted(rs.getString("password_encrypted"));
-				result = true;
+				getPropertiesfromResultSet(rs);
+
+				// getPropertiesfromResultSet reports a failed column read via the
+				// error message, so a partial load is still returned as false.
+				result = getErrorMessage().equals("");
 				rs.close();
 				stmt.close();
 			}
@@ -1116,6 +1103,55 @@ public class JDBUser
 		}
 
 		return result;
+	}
+
+	public void getPropertiesfromResultSet(ResultSet rs)
+	{
+		try
+		{
+			clear();
+
+			setPassword(rs.getString("password"));
+			setComment(rs.getString("user_comment"));
+			setEmailAddress(rs.getString("email_address"));
+			setLanguage(rs.getString("language_id"));
+			setLastLogin(rs.getTimestamp("last_logon"));
+			setPasswordExpires(rs.getString("password_expires"));
+			setPasswordChanged(rs.getTimestamp("last_password_change"));
+			setBadPasswordAttempts(rs.getInt("bad_password_attempts"));
+			setAccountLocked(rs.getString("account_locked"));
+			setAccountLockedDate(rs.getTimestamp("account_locked_date"));
+			setAccountEnabled(rs.getString("account_enabled"));
+			setPasswordChangeAllowed(rs.getString("password_change_allowed"));
+			setAccountExpires(rs.getString("account_expires"));
+			setAccountExpiryDate(rs.getTimestamp("account_expiry_date"));
+			setPasswordVersion(rs.getInt("password_version"));
+			setPasswordChangeRequired(rs.getString("password_change_required"));
+			setPasswordEncrypted(rs.getString("password_encrypted"));
+		}
+		catch (SQLException e)
+		{
+			setErrorMessage(e.getMessage());
+		}
+	}
+
+	public ResultSet getUsersDataResultSet(PreparedStatement criteria)
+	{
+
+		ResultSet rs;
+
+		try
+		{
+			rs = criteria.executeQuery();
+
+		}
+		catch (Exception e)
+		{
+			rs = null;
+			setErrorMessage(e.getMessage());
+		}
+
+		return rs;
 	}
 
 	public boolean isAccountExpired()

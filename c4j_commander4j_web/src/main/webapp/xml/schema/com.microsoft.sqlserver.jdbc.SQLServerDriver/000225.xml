@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE DDL SYSTEM "schema.dtd">
+<DDL>
+
+<!-- Schema 225 : new report module RPT_USERS3 (users3.jrxml) for the User Admin screen.                -->
+<!--              The screen passes its own result set to the report, so the report follows the         -->
+<!--              criteria, sort order and row limit shown on the screen. It is not meant to be run     -->
+<!--              from a menu (there is no result set there), so no SYS_MENUS row is added.             -->
+<!--              RPT_USERS and RPT_USERS2 are left in place: other screens still use RPT_USERS.        -->
+<!--              RESOURCE_KEY reuses mod_FRM_ADMIN_USERS, which every site already has in all          -->
+<!--              languages (the same way RPT_ARCHIVE, RPT_DATA_IDS etc. reuse their form's key).       -->
+<!--              Additive and idempotent: every insert is guarded with NOT EXISTS, existing rows are   -->
+<!--              never updated. Identical on all three platforms.                                      -->
+
+<!-- ===== Module ===== -->
+
+<statement>
+INSERT INTO SYS_MODULES (MODULE_ID,RF_ACTIVE,DK_ACTIVE,MODULE_TYPE,HINT,MNEMONIC,ICON_FILENAME,HELPSET_ID,REPORT_FILENAME,EXEC_FILENAME,EXEC_DIR,PRINT_PREVIEW,PRINT_DIALOG,PRINT_COPIES,REPORT_TYPE,RESOURCE_KEY,AUTO_LABELLER_COMMAND_FILE,AUTO_LABELLER_LABEL_FILE) SELECT 'RPT_USERS3', 'N', 'Y', 'REPORT', '', '0', '', '', 'users3.jrxml', '', '', 'Y', 'Y', '1', 'Standard', 'mod_FRM_ADMIN_USERS', '', '' FROM SYS_MODULES WHERE MODULE_ID = 'SYS_INFO' AND NOT EXISTS (SELECT 1 FROM SYS_MODULES WHERE MODULE_ID = 'RPT_USERS3')
+</statement>
+
+<!-- ===== ADMIN group permission ===== -->
+
+<statement>
+INSERT INTO SYS_GROUP_PERMISSIONS (GROUP_ID, MODULE_ID) SELECT 'ADMIN', 'RPT_USERS3' FROM SYS_GROUPS WHERE GROUP_ID = 'ADMIN' AND EXISTS (SELECT 1 FROM SYS_MODULES WHERE MODULE_ID = 'RPT_USERS3') AND NOT EXISTS (SELECT 1 FROM SYS_GROUP_PERMISSIONS WHERE GROUP_ID = 'ADMIN' AND MODULE_ID = 'RPT_USERS3')
+</statement>
+
+<!-- ===== Every other group that can run RPT_USERS today keeps the User Admin Print button ===== -->
+
+<statement>
+INSERT INTO SYS_GROUP_PERMISSIONS (GROUP_ID, MODULE_ID) SELECT G.GROUP_ID, 'RPT_USERS3' FROM SYS_GROUPS G WHERE EXISTS (SELECT 1 FROM SYS_GROUP_PERMISSIONS P WHERE P.GROUP_ID = G.GROUP_ID AND P.MODULE_ID = 'RPT_USERS') AND EXISTS (SELECT 1 FROM SYS_MODULES WHERE MODULE_ID = 'RPT_USERS3') AND NOT EXISTS (SELECT 1 FROM SYS_GROUP_PERMISSIONS P2 WHERE P2.GROUP_ID = G.GROUP_ID AND P2.MODULE_ID = 'RPT_USERS3')
+</statement>
+
+</DDL>

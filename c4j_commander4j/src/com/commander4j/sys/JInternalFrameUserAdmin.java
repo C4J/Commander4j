@@ -36,37 +36,57 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.LinkedList;
+import java.sql.PreparedStatement;
 
 import javax.swing.BorderFactory;
+import javax.swing.ComboBoxModel;
 import javax.swing.DefaultComboBoxModel;
 
-import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
+import javax.swing.JTable;
 
-import javax.swing.ListModel;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
 import javax.swing.border.BevelBorder;
+import javax.swing.event.InternalFrameAdapter;
+import javax.swing.event.InternalFrameEvent;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableColumn;
+import javax.swing.table.TableModel;
+import javax.swing.table.TableRowSorter;
 
 import com.commander4j.db.JDBLanguage;
-import com.commander4j.db.JDBListData;
+import com.commander4j.db.JDBQuery;
 import com.commander4j.db.JDBUser;
-import com.commander4j.db.JDBUserJList;
 import com.commander4j.db.JDBUserReport;
 import com.commander4j.gui.JButton4j;
+import com.commander4j.gui.JComboBox4j;
 import com.commander4j.gui.JDesktopPane4j;
+import com.commander4j.gui.JLabel4j_status;
 import com.commander4j.gui.JLabel4j_std;
 import com.commander4j.gui.JMenu4j;
 import com.commander4j.gui.JMenuItem4j;
 import com.commander4j.gui.JScrollPane4j;
+import com.commander4j.gui.JSpinner4j;
+import com.commander4j.gui.JTable4j;
+import com.commander4j.gui.JTextField4j;
+import com.commander4j.tablemodel.JDBUsersTableModel;
 import com.commander4j.util.JExcel;
 import com.commander4j.util.JHelp;
 import com.commander4j.util.JUtility;
+import javax.swing.SwingConstants;
+import java.awt.Color;
+import com.commander4j.gui.JCheckBox4j;
+import com.commander4j.gui.JToggleButton4j;
+
+
 
 public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 {
 
+	private JLabel4j_std lbl_UserID;
+	private JTextField4j jTextFieldUserID;
 	private JButton4j jButtonAdd;
 	private JButton4j jButtonClose;
 	private JButton4j jButtonDelete;
@@ -75,14 +95,35 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 	private JButton4j jButtonHelp;
 	private JButton4j jButtonPermissions;
 	private JButton4j jButtonPrint;
-	private JButton4j jButtonRefresh;
+	private JButton4j jButtonSearch;
 	private JButton4j jButtonRename;
 	private JButton4j jButtonUpdate;
 	private JDBLanguage lang = new JDBLanguage(Common.selectedHostID, Common.sessionID);
-	private JDBUserJList jListUsers;
 	private JDesktopPane4j jDesktopPane1;
-	private JScrollPane4j jScrollPane1;
+	private JScrollPane4j jScrollPane2;
 	private String luser_id;
+	private JTable4j jTable1;
+	private JLabel4j_status jStatusText = new JLabel4j_status();
+	private JComboBox4j<String> jComboBoxSortBy;
+	private JComboBox4j<String> jComboBoxLanguage;
+	private JLabel4j_std jLabelLanguage = new JLabel4j_std();
+	private JComboBox4j<String> jComboBoxEnabled;
+	private JComboBox4j<String> jComboBoxLocked;
+	private JComboBox4j<String> jComboBoxPasswordExpires;
+	private JComboBox4j<String> jComboBoxAccountExpires;
+	private JLabel4j_std jLabelEnabled = new JLabel4j_std();
+	private JLabel4j_std jLabelLocked = new JLabel4j_std();
+	private JLabel4j_std jLabelPasswordExpires = new JLabel4j_std();
+	private JLabel4j_std jLabelAccountExpires = new JLabel4j_std();
+	private static final String[] yesNoFilter = new String[] { "", "Y", "N" };
+	private PreparedStatement listStatement;
+	private String schemaName = Common.hostList.getHost(Common.selectedHostID).getDatabaseParameters().getjdbcDatabaseSchema();
+	private JLabel4j_std jLabelLimit = new JLabel4j_std();
+	private JLabel4j_std jLabelSortBy = new JLabel4j_std();
+	private JCheckBox4j jCheckBoxLimit = new JCheckBox4j();
+	private JSpinner4j jSpinnerLimit = new JSpinner4j();
+	private JToggleButton4j jToggleButtonSequence = new JToggleButton4j();
+
 	private static final long serialVersionUID = 1;
 
 	public JInternalFrameUserAdmin()
@@ -98,7 +139,31 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 		Rectangle window = getBounds();
 		setLocation((screen.width - window.width) / 2, (screen.height - window.height) / 2);
 
-		populateList("");
+		// The Close button and the title bar close box both end up here.
+		addInternalFrameListener(new InternalFrameAdapter()
+		{
+			public void internalFrameClosed(InternalFrameEvent e)
+			{
+				JDBQuery.closeStatement(listStatement);
+			}
+		});
+
+		setSequence(jToggleButtonSequence.isSelected());
+
+		search();
+	}
+
+	private String getSelectedUserId()
+	{
+		String result = "";
+
+		int row = jTable1.getSelectedRow();
+		if (row >= 0)
+		{
+			result = jTable1.getValueAt(row, JDBUsersTableModel.UserID_Col).toString();
+		}
+
+		return result;
 	}
 
 	private void addrecord()
@@ -124,20 +189,17 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 				{
 					JLaunchMenu.runDialog("FRM_ADMIN_USER_EDIT", luser_id);
 				}
-				populateList(luser_id);
+				refresh(luser_id);
 			}
 		}
 	}
 
 	private void copyrecord()
 	{
+		String oldUserID = getSelectedUserId();
 
-		if (jListUsers.isSelectionEmpty() == false)
+		if (oldUserID.equals("") == false)
 		{
-			// String luser_id = new String();
-			String oldUserID = ((JDBUser) jListUsers.getSelectedValue().getObject()).getUserId();
-			// String oldUserID = ((JDBListData)
-			// jListUsers.getSelectedValue()).toString();
 			JDBUser u = new JDBUser(Common.selectedHostID, Common.sessionID);
 
 			String newUserID = JUtility.replaceNullStringwithBlank(JOptionPane.showInputDialog(Common.mainForm, lang.get("dlg_User_Create")));
@@ -150,25 +212,22 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 				{
 					JUtility.errorBeep();
 					JOptionPane.showMessageDialog(Common.mainForm, u.getErrorMessage(), lang.get("err_Error"), JOptionPane.ERROR_MESSAGE);
+					refresh(oldUserID);
 				}
 				else
 				{
 					JLaunchMenu.runDialog("FRM_ADMIN_USER_EDIT", newUserID);
+					refresh(newUserID);
 				}
-				populateList(newUserID);
 			}
-
 		}
 	}
 
 	private void delete()
 	{
-		if (jListUsers.isSelectionEmpty() == false)
+		luser_id = getSelectedUserId();
+		if (luser_id.equals("") == false)
 		{
-			// String luser_id = new String();
-			luser_id = ((JDBUser) jListUsers.getSelectedValue().getObject()).getUserId();
-			// luser_id = ((JDBListData)
-			// jListUsers.getSelectedValue()).toString();
 			if ((luser_id.equals(Common.userList.getUser(Common.sessionID).getUserId()) == false) && (luser_id.toLowerCase().equals("interface") == false))
 			{
 				int n = JOptionPane.showConfirmDialog(Common.mainForm, lang.get("dlg_User_Delete") + " " + luser_id, lang.get("dlg_Confirm"), JOptionPane.YES_NO_OPTION, 0, Common.icon_confirm_16x16);
@@ -176,7 +235,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 				{
 					JDBUser u = new JDBUser(Common.selectedHostID, Common.sessionID);
 					u.delete(luser_id, Common.userList.getUser(Common.sessionID).getUserId());
-					populateList("");
+					refresh("");
 				}
 			}
 			else
@@ -189,20 +248,18 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 
 	private void permissions()
 	{
-		if (jListUsers.isSelectionEmpty() == false)
+		luser_id = getSelectedUserId();
+		if (luser_id.equals("") == false)
 		{
-			luser_id = ((JDBUser) jListUsers.getSelectedValue().getObject()).getUserId();
 			JLaunchMenu.runForm("FRM_ADMIN_USER_PERM", luser_id);
 		}
 	}
 
 	private void rename()
 	{
-		if (jListUsers.isSelectionEmpty() == false)
+		String luser_id_from = getSelectedUserId();
+		if (luser_id_from.equals("") == false)
 		{
-			String luser_id_from = ((JDBUser) jListUsers.getSelectedValue().getObject()).getUserId();
-			// String luser_id_from = ((JDBListData)
-			// jListUsers.getSelectedValue()).toString();
 			String luser_id_to = new String();
 			luser_id_to = JOptionPane.showInputDialog(Common.mainForm, "Rename to user id", luser_id_from);
 			if (luser_id_to != null)
@@ -216,108 +273,62 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 					{
 						JUtility.errorBeep();
 						JOptionPane.showMessageDialog(Common.mainForm, u.getErrorMessage(), lang.get("err_Error"), JOptionPane.ERROR_MESSAGE);
+						refresh(luser_id_from);
 					}
 					else
 					{
 						JDBUserReport userReport = new JDBUserReport(Common.selectedHostID, Common.sessionID);
 						userReport.updateUserID(luser_id_from, luser_id_to);
 						userReport = null;
+						refresh(luser_id_to);
 					}
-					populateList(luser_id_to);
 				}
 			}
 		}
 	}
 
-	private void populateList(String defaultitem)
-	{
-		DefaultComboBoxModel<JDBListData> DefComboBoxMod = new DefaultComboBoxModel<JDBListData>();
-
-		JDBUser tempUser = new JDBUser(Common.selectedHostID, Common.sessionID);
-		LinkedList<JDBListData> tempUserList = tempUser.getUserIds();
-
-		int sel = -1;
-		for (int j = 0; j < tempUserList.size(); j++)
-		{
-			DefComboBoxMod.addElement(tempUserList.get(j));
-			if (((JDBUser) tempUserList.get(j).getObject()).getUserId().equals(defaultitem))
-			{
-				sel = j;
-			}
-			/*
-			 * if (tempUserList.get(j).toString().equals(defaultitem)) { sel =
-			 * j; }
-			 */
-		}
-		ListModel<JDBListData> jList1Model = DefComboBoxMod;
-		jListUsers.setModel(jList1Model);
-		jListUsers.setSelectedIndex(sel);
-		jListUsers.setCellRenderer(Common.renderer_list);
-		jListUsers.ensureIndexIsVisible(sel);
-	}
-
 	private void print()
 	{
-
-		JPopupMenu popup = new JPopupMenu("Reports");
-
-		JMenuItem item1 = new JMenuItem("Users by User ID");
-		item1.addActionListener(new ActionListener()
-		{
-			public void actionPerformed(final ActionEvent e)
-			{
-
-				JLaunchReport.runReport("RPT_USERS", null, "", null, "");
-			}
-		});
-		item1.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("RPT_USERS"));
-
-		JMenuItem item2 = new JMenuItem("Users by Last Logon");
-		item2.addActionListener(new ActionListener()
-		{
-			public void actionPerformed(final ActionEvent e)
-			{
-
-				JLaunchReport.runReport("RPT_USERS2", null, "", null, "");
-			}
-		});
-		item2.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("RPT_USERS"));
-
-		popup.add(item1);
-		popup.add(item2);
-
-		// show on the button?
-		popup.show((Component) jScrollPane1, 490, 191);
-
+		// The report is filled from the same query as the table, so it follows the
+		// criteria, sort order and limit currently set on the screen.
+		PreparedStatement temp = buildSQLr();
+		JLaunchReport.runReport("RPT_USERS3", null, "", temp, "");
+		JDBQuery.closeStatement(temp);
 	}
 
 	private void lock()
 	{
-		luser_id = ((JDBUser) jListUsers.getSelectedValue().getObject()).getUserId();
-		JDBUser user = new JDBUser(Common.selectedHostID, Common.sessionID);
-		user.getUserProperties(luser_id);
-		user.lock(luser_id, Common.userList.getUser(Common.sessionID).getUserId());
-		user.update();
-		populateList(luser_id);
+		luser_id = getSelectedUserId();
+		if (luser_id.equals("") == false)
+		{
+			JDBUser user = new JDBUser(Common.selectedHostID, Common.sessionID);
+			user.getUserProperties(luser_id);
+			user.lock(luser_id, Common.userList.getUser(Common.sessionID).getUserId());
+			user.update();
+			refresh(luser_id);
+		}
 	}
 
 	private void unlock()
 	{
-		luser_id = ((JDBUser) jListUsers.getSelectedValue().getObject()).getUserId();
-		JDBUser user = new JDBUser(Common.selectedHostID, Common.sessionID);
-		user.getUserProperties(luser_id);
-		user.unlock(Common.userList.getUser(Common.sessionID).getUserId());
-		user.update();
-		populateList(luser_id);
+		luser_id = getSelectedUserId();
+		if (luser_id.equals("") == false)
+		{
+			JDBUser user = new JDBUser(Common.selectedHostID, Common.sessionID);
+			user.getUserProperties(luser_id);
+			user.unlock(Common.userList.getUser(Common.sessionID).getUserId());
+			user.update();
+			refresh(luser_id);
+		}
 	}
 
 	private void editRecord()
 	{
-		if (jListUsers.isSelectionEmpty() == false)
+		luser_id = getSelectedUserId();
+		if (luser_id.equals("") == false)
 		{
-			luser_id = ((JDBUser) jListUsers.getSelectedValue().getObject()).getUserId();
 			JLaunchMenu.runDialog("FRM_ADMIN_USER_EDIT", luser_id);
-			populateList(luser_id);
+			refresh(luser_id);
 		}
 	}
 
@@ -325,8 +336,9 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 	{
 		JDBUser user = new JDBUser(Common.selectedHostID, Common.sessionID);
 		JExcel export = new JExcel();
-		export.saveAs("users.xls", user.getUserDataResultSet(), Common.mainForm);
-		populateList("");
+		PreparedStatement temp = buildSQLr();
+		export.saveAs("users.xls", user.getUsersDataResultSet(temp), Common.mainForm);
+		JDBQuery.closeStatement(temp);
 	}
 
 	private void export()
@@ -334,7 +346,6 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 		JDBUser user = new JDBUser(Common.selectedHostID, Common.sessionID);
 		JExcel export = new JExcel();
 		export.saveAs("user_permissions.xls", user.getUserPermissionsResultSet(), Common.mainForm);
-		populateList("");
 	}
 
 	private void initGUI()
@@ -342,7 +353,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 		try
 		{
 			this.setPreferredSize(new java.awt.Dimension(273, 474));
-			this.setBounds(0, 0, 562, 574);
+			this.setBounds(0, 0, 779, 574);
 			setVisible(true);
 			this.setClosable(true);
 			this.setTitle("User Admin");
@@ -353,17 +364,26 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			this.getContentPane().add(jDesktopPane1, BorderLayout.CENTER);
 			jDesktopPane1.setPreferredSize(new java.awt.Dimension(235, 269));
 			jDesktopPane1.setLayout(null);
+			
+			jScrollPane2 = new JScrollPane4j(JScrollPane4j.Table);
+			jDesktopPane1.add(jScrollPane2);
+			jScrollPane2.setBounds(10, 187, 752, 330);
+			jScrollPane2.setBorder(BorderFactory.createEtchedBorder(BevelBorder.LOWERED));
+			
+			jStatusText.setBounds(10, 517, 752, 20);
+			jDesktopPane1.add(jStatusText);
 
-			jScrollPane1 = new JScrollPane4j(JScrollPane4j.List);
-			jDesktopPane1.add(jScrollPane1);
-			jScrollPane1.setBounds(0, 0, 425, 542);
-			jScrollPane1.setBorder(BorderFactory.createEtchedBorder(BevelBorder.LOWERED));
-
-			ListModel<JDBListData> jList1Model = new DefaultComboBoxModel<JDBListData>();
-			jListUsers = new JDBUserJList(Common.selectedHostID, Common.sessionID);
-			jScrollPane1.setViewportView(jListUsers);
-			jListUsers.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-			jListUsers.addMouseListener(new MouseAdapter()
+			TableModel jTable1Model = new DefaultTableModel(new String[][]
+			{
+					{ "One", "Two" },
+					{ "Three", "Four" } }, new String[]
+			{ "Column 1", "Column 2" });
+			jTable1 = new JTable4j();
+			jTable1.setDefaultRenderer(Object.class, Common.renderer_table);
+			jScrollPane2.setViewportView(jTable1);
+			jTable1.setModel(jTable1Model);
+			jTable1.setToolTipText(lang.get("lbl_Table_Hint"));
+			jTable1.addMouseListener(new MouseAdapter()
 			{
 				public void mouseClicked(MouseEvent evt)
 				{
@@ -371,16 +391,27 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 					{
 						if (Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_EDIT") == true)
 						{
-							permissions();
+							editRecord();
 						}
 					}
 				}
 			});
-			jListUsers.setModel(jList1Model);
-			jListUsers.setFont(Common.font_list);
 
 			final JPopupMenu popupMenu = new JPopupMenu();
-			addPopup(jListUsers, popupMenu);
+			addPopup(jTable1, popupMenu);
+
+			{
+				final JMenuItem4j newItemMenuItem = new JMenuItem4j(Common.icon_search_16x16);
+				newItemMenuItem.addActionListener(new ActionListener()
+				{
+					public void actionPerformed(final ActionEvent e)
+					{
+						search();
+					}
+				});
+				newItemMenuItem.setText(lang.get("btn_Search"));
+				popupMenu.add(newItemMenuItem);
+			}
 
 			{
 				final JMenuItem4j newItemMenuItem = new JMenuItem4j(Common.icon_add_16x16);
@@ -453,6 +484,20 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			}
 
 			{
+				final JMenuItem4j newItemMenuItem = new JMenuItem4j(Common.icon_copy_16x16);
+				newItemMenuItem.addActionListener(new ActionListener()
+				{
+					public void actionPerformed(final ActionEvent e)
+					{
+						copyrecord();
+					}
+				});
+				newItemMenuItem.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_COPY"));
+				newItemMenuItem.setText(lang.get("btn_Copy"));
+				popupMenu.add(newItemMenuItem);
+			}
+
+			{
 				final JMenuItem4j newItemMenuItem = new JMenuItem4j(Common.icon_print_16x16);
 				newItemMenuItem.addActionListener(new ActionListener()
 				{
@@ -462,7 +507,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 					}
 				});
 				newItemMenuItem.setText(lang.get("btn_Print"));
-				newItemMenuItem.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("RPT_USERS"));
+				newItemMenuItem.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("RPT_USERS3"));
 				popupMenu.add(newItemMenuItem);
 			}
 
@@ -513,22 +558,47 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			}
 
 			{
-				final JMenuItem4j newItemMenuItem = new JMenuItem4j(Common.icon_refresh_16x16);
-				newItemMenuItem.addActionListener(new ActionListener()
+				final JMenu4j sortByMenu = new JMenu4j();
+				sortByMenu.setText(lang.get("lbl_Sort_By"));
+				popupMenu.add(sortByMenu);
+
+				// One entry per Common.usersSortBy element, in the same order.
+				final String[] sortByCaptions = new String[]
+				{ lang.get("lbl_User_ID"), lang.get("lbl_Language"), lang.get("lbl_User_Account_Enabled"), lang.get("lbl_User_Account_Locked"), lang.get("lbl_User_Account_Last_Logon"), lang.get("lbl_User_Account_Expires") };
+
+				for (int x = 0; x < Common.usersSortBy.length; x++)
 				{
-					public void actionPerformed(final ActionEvent e)
+					final String sortFields = Common.usersSortBy[x];
+					final JMenuItem4j newItemMenuItem = new JMenuItem4j();
+					newItemMenuItem.addActionListener(new ActionListener()
 					{
-						populateList("");
-					}
-				});
-				newItemMenuItem.setText(lang.get("btn_Refresh"));
-				popupMenu.add(newItemMenuItem);
+						public void actionPerformed(final ActionEvent e)
+						{
+							sortBy(sortFields);
+						}
+					});
+					newItemMenuItem.setText(x < sortByCaptions.length ? sortByCaptions[x] : sortFields);
+					sortByMenu.add(newItemMenuItem);
+				}
 			}
+
+			jButtonSearch = new JButton4j(Common.icon_search_16x16);
+			jDesktopPane1.add(jButtonSearch);
+			jButtonSearch.setText(lang.get("btn_Search"));
+			jButtonSearch.setBounds(10, 112, 125, 32);
+			jButtonSearch.setMnemonic(lang.getMnemonicChar());
+			jButtonSearch.addActionListener(new ActionListener()
+			{
+				public void actionPerformed(ActionEvent evt)
+				{
+					search();
+				}
+			});
 
 			jButtonAdd = new JButton4j(Common.icon_add_16x16);
 			jDesktopPane1.add(jButtonAdd);
 			jButtonAdd.setText(lang.get("btn_Add"));
-			jButtonAdd.setBounds(426, 0, 125, 32);
+			jButtonAdd.setBounds(136, 112, 125, 32);
 			jButtonAdd.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_ADD"));
 			jButtonAdd.setMnemonic(lang.getMnemonicChar());
 			jButtonAdd.addActionListener(new ActionListener()
@@ -542,7 +612,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jButtonDelete = new JButton4j(Common.icon_delete_16x16);
 			jDesktopPane1.add(jButtonDelete);
 			jButtonDelete.setText(lang.get("btn_Delete"));
-			jButtonDelete.setBounds(426, 31, 125, 32);
+			jButtonDelete.setBounds(261, 112, 125, 32);
 			jButtonDelete.setMnemonic(lang.getMnemonicChar());
 			jButtonDelete.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_DELETE"));
 			jButtonDelete.addActionListener(new ActionListener()
@@ -557,7 +627,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jButtonUpdate = new JButton4j(Common.icon_edit_16x16);
 			jDesktopPane1.add(jButtonUpdate);
 			jButtonUpdate.setText(lang.get("btn_Edit"));
-			jButtonUpdate.setBounds(426, 62, 125, 32);
+			jButtonUpdate.setBounds(387, 112, 125, 32);
 			jButtonUpdate.setMnemonic(lang.getMnemonicChar());
 			jButtonUpdate.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_EDIT"));
 			jButtonUpdate.addActionListener(new ActionListener()
@@ -571,12 +641,13 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jButtonClose = new JButton4j(Common.icon_close_16x16);
 			jDesktopPane1.add(jButtonClose);
 			jButtonClose.setText(lang.get("btn_Close"));
-			jButtonClose.setBounds(426, 341, 125, 32);
+			jButtonClose.setBounds(637, 145, 125, 32);
 			jButtonClose.setMnemonic(lang.getMnemonicChar());
 			jButtonClose.addActionListener(new ActionListener()
 			{
 				public void actionPerformed(ActionEvent evt)
 				{
+					JDBQuery.closeStatement(listStatement);
 					dispose();
 				}
 			});
@@ -584,7 +655,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jButtonPermissions = new JButton4j(Common.icon_permissions_16x16);
 			jDesktopPane1.add(jButtonPermissions);
 			jButtonPermissions.setText(lang.get("btn_Permissions"));
-			jButtonPermissions.setBounds(426, 93, 125, 32);
+			jButtonPermissions.setBounds(10, 145, 125, 32);
 			jButtonPermissions.setMnemonic(lang.getMnemonicChar());
 			jButtonPermissions.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_PERM"));
 			jButtonPermissions.addActionListener(new ActionListener()
@@ -598,9 +669,9 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jButtonPrint = new JButton4j(Common.icon_report_16x16);
 			jDesktopPane1.add(jButtonPrint);
 			jButtonPrint.setText(lang.get("btn_Print"));
-			jButtonPrint.setBounds(426, 186, 125, 32);
+			jButtonPrint.setBounds(136, 145, 125, 32);
 			jButtonPrint.setMnemonic(lang.getMnemonicChar());
-			jButtonPrint.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("RPT_USERS"));
+			jButtonPrint.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("RPT_USERS3"));
 			jButtonPrint.addActionListener(new ActionListener()
 			{
 				public void actionPerformed(ActionEvent evt)
@@ -612,7 +683,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jButtonExport = new JButton4j(Common.icon_export_16x16);
 			jDesktopPane1.add(jButtonExport);
 			jButtonExport.setText(lang.get("btn_Export"));
-			jButtonExport.setBounds(426, 217, 125, 32);
+			jButtonExport.setBounds(261, 145, 125, 32);
 			jButtonExport.setMnemonic(lang.getMnemonicChar());
 			jButtonExport.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_PERM_EXPORT"));
 			jButtonExport.addActionListener(new ActionListener()
@@ -627,7 +698,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jDesktopPane1.add(jButtonRename);
 			jButtonRename.setText(lang.get("btn_Rename"));
 			jButtonRename.setMnemonic(lang.getMnemonicChar());
-			jButtonRename.setBounds(426, 124, 125, 32);
+			jButtonRename.setBounds(512, 112, 125, 32);
 			jButtonRename.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_RENAME"));
 			jButtonRename.addActionListener(new ActionListener()
 			{
@@ -640,21 +711,8 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jButtonHelp = new JButton4j(Common.icon_help_16x16);
 			jDesktopPane1.add(jButtonHelp);
 			jButtonHelp.setText(lang.get("btn_Help"));
-			jButtonHelp.setBounds(426, 310, 125, 32);
+			jButtonHelp.setBounds(512, 145, 125, 32);
 			jButtonHelp.setMnemonic(lang.getMnemonicChar());
-
-			jButtonRefresh = new JButton4j(Common.icon_refresh_16x16);
-			jDesktopPane1.add(jButtonRefresh);
-			jButtonRefresh.setText(lang.get("btn_Refresh"));
-			jButtonRefresh.setBounds(426, 248, 125, 32);
-			jButtonRefresh.setMnemonic(lang.getMnemonicChar());
-			jButtonRefresh.addActionListener(new ActionListener()
-			{
-				public void actionPerformed(ActionEvent evt)
-				{
-					populateList("");
-				}
-			});
 
 			jButtonExcel = new JButton4j(Common.icon_XLS_16x16);
 			jButtonExcel.addActionListener(new ActionListener()
@@ -668,7 +726,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 
 			jButtonExcel.setText(lang.get("btn_Excel"));
 			jButtonExcel.setMnemonic(lang.getMnemonicChar());
-			jButtonExcel.setBounds(426, 279, 125, 32);
+			jButtonExcel.setBounds(387, 145, 125, 32);
 			jDesktopPane1.add(jButtonExcel);
 
 			JButton4j jButtonCopy = new JButton4j(Common.icon_copy_16x16);
@@ -682,23 +740,125 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jButtonCopy.setText(lang.get("btn_Copy"));
 			jButtonCopy.setMnemonic(lang.getMnemonicChar());
 			jButtonCopy.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_COPY"));
-			jButtonCopy.setBounds(426, 155, 125, 32);
+			jButtonCopy.setBounds(637, 112, 125, 32);
 			jDesktopPane1.add(jButtonCopy);
+			
+			ComboBoxModel<String> jComboBoxSortByModel = new DefaultComboBoxModel<String>(Common.usersSortBy);
+			jComboBoxSortBy = new JComboBox4j<String>();
+			jDesktopPane1.add(jComboBoxSortBy);
+			jComboBoxSortBy.setModel(jComboBoxSortByModel);
+			jComboBoxSortBy.setBounds(168, 78, 282, 22);
+			jComboBoxSortBy.setMaximumRowCount(Common.usersSortBy.length);
 
-			JLabel4j_std lblUserDisabled = new JLabel4j_std(lang.get("lbl_Account_Disabled"));
-			lblUserDisabled.setBounds(432, 391, 125, 22);
-			lblUserDisabled.setIcon(Common.icon_user_disabled_16x16);
-			jDesktopPane1.add(lblUserDisabled);
+			jLabelSortBy.setText(lang.get("lbl_Sort_By"));
+			jLabelSortBy.setHorizontalAlignment(SwingConstants.TRAILING);
+			jLabelSortBy.setBounds(8, 78, 150, 22);
+			jDesktopPane1.add(jLabelSortBy);
 
-			JLabel4j_std lblUserLocked = new JLabel4j_std(lang.get("lbl_Account_Locked"));
-			lblUserLocked.setBounds(432, 426, 125, 22);
-			lblUserLocked.setIcon(Common.icon_user_locked_16x16);
-			jDesktopPane1.add(lblUserLocked);
 
-			JLabel4j_std lblUserExpired = new JLabel4j_std(lang.get("lbl_Account_Expired"));
-			lblUserExpired.setBounds(432, 461, 125, 22);
-			lblUserExpired.setIcon(Common.icon_user_expired_16x16);
-			jDesktopPane1.add(lblUserExpired);
+			lbl_UserID = new JLabel4j_std();
+			lbl_UserID.setText(lang.get("lbl_User_ID"));
+			lbl_UserID.setHorizontalAlignment(SwingConstants.TRAILING);
+			lbl_UserID.setFocusTraversalKeysEnabled(false);
+			lbl_UserID.setBounds(8, 12, 115, 22);
+			jDesktopPane1.add(lbl_UserID);
+			
+			jTextFieldUserID = new JTextField4j(JDBUser.field_user_id);
+			jTextFieldUserID.setPreferredSize(new Dimension(100, 20));
+			jTextFieldUserID.setDisabledTextColor(Color.BLACK);
+			jTextFieldUserID.setBounds(128, 12, 150, 22);
+			jTextFieldUserID.addActionListener(new ActionListener()
+			{
+				public void actionPerformed(ActionEvent evt)
+				{
+					search();
+				}
+			});
+			jDesktopPane1.add(jTextFieldUserID);
+
+			jLabelLanguage.setText(lang.get("lbl_Language"));
+			jLabelLanguage.setHorizontalAlignment(SwingConstants.TRAILING);
+			jLabelLanguage.setBounds(8, 45, 115, 22);
+			jDesktopPane1.add(jLabelLanguage);
+
+			// Same list as the Language Admin screen, plus a blank entry meaning "all languages".
+			jComboBoxLanguage = new JComboBox4j<String>();
+			jComboBoxLanguage.setModel(new DefaultComboBoxModel<String>(Common.languages));
+			jComboBoxLanguage.addItem("");
+			jComboBoxLanguage.setSelectedItem("");
+			jComboBoxLanguage.setMaximumRowCount(Common.languages.length + 1);
+			jComboBoxLanguage.setBounds(128, 45, 72, 22);
+			jDesktopPane1.add(jComboBoxLanguage);
+
+			// Y/N criteria - blank means "don't filter on this flag".
+			jLabelEnabled.setText(lang.get("lbl_User_Account_Enabled"));
+			jLabelEnabled.setHorizontalAlignment(SwingConstants.TRAILING);
+			jLabelEnabled.setBounds(290, 12, 105, 22);
+			jDesktopPane1.add(jLabelEnabled);
+
+			jComboBoxEnabled = new JComboBox4j<String>();
+			jComboBoxEnabled.setModel(new DefaultComboBoxModel<String>(yesNoFilter));
+			jComboBoxEnabled.setSelectedItem("Y");
+			jComboBoxEnabled.setBounds(400, 12, 50, 22);
+			jDesktopPane1.add(jComboBoxEnabled);
+
+			jLabelLocked.setText(lang.get("lbl_User_Account_Locked"));
+			jLabelLocked.setHorizontalAlignment(SwingConstants.TRAILING);
+			jLabelLocked.setBounds(290, 45, 105, 22);
+			jDesktopPane1.add(jLabelLocked);
+
+			jComboBoxLocked = new JComboBox4j<String>();
+			jComboBoxLocked.setModel(new DefaultComboBoxModel<String>(yesNoFilter));
+			jComboBoxLocked.setSelectedItem("");
+			jComboBoxLocked.setBounds(400, 45, 50, 22);
+			jDesktopPane1.add(jComboBoxLocked);
+
+			jLabelPasswordExpires.setText(lang.get("lbl_User_Account_Password_Expires"));
+			jLabelPasswordExpires.setHorizontalAlignment(SwingConstants.TRAILING);
+			jLabelPasswordExpires.setBounds(470, 12, 130, 22);
+			jDesktopPane1.add(jLabelPasswordExpires);
+
+			jComboBoxPasswordExpires = new JComboBox4j<String>();
+			jComboBoxPasswordExpires.setModel(new DefaultComboBoxModel<String>(yesNoFilter));
+			jComboBoxPasswordExpires.setSelectedItem("");
+			jComboBoxPasswordExpires.setBounds(605, 12, 50, 22);
+			jDesktopPane1.add(jComboBoxPasswordExpires);
+
+			jLabelAccountExpires.setText(lang.get("lbl_User_Account_Expires"));
+			jLabelAccountExpires.setHorizontalAlignment(SwingConstants.TRAILING);
+			jLabelAccountExpires.setBounds(470, 45, 130, 22);
+			jDesktopPane1.add(jLabelAccountExpires);
+
+			jComboBoxAccountExpires = new JComboBox4j<String>();
+			jComboBoxAccountExpires.setModel(new DefaultComboBoxModel<String>(yesNoFilter));
+			jComboBoxAccountExpires.setSelectedItem("");
+			jComboBoxAccountExpires.setBounds(605, 45, 50, 22);
+			jDesktopPane1.add(jComboBoxAccountExpires);
+
+			jLabelLimit.setText(lang.get("lbl_Limit"));
+			jLabelLimit.setHorizontalAlignment(SwingConstants.TRAILING);
+			jLabelLimit.setBounds(476, 78, 70, 22);
+			jDesktopPane1.add(jLabelLimit);
+
+			jCheckBoxLimit.setSelected(true);
+			jCheckBoxLimit.setBounds(550, 79, 21, 21);
+			jDesktopPane1.add(jCheckBoxLimit);
+			
+			JSpinner4j.NumberEditor ne = new JSpinner4j.NumberEditor(jSpinnerLimit);
+			jSpinnerLimit.setEditor(ne);
+			jSpinnerLimit.setValue(1000);
+			jSpinnerLimit.setBounds(587, 78, 68, 22);
+			jDesktopPane1.add(jSpinnerLimit);
+			
+			jToggleButtonSequence.setBounds(450, 78, 22, 22);
+			jDesktopPane1.add(jToggleButtonSequence);
+			jToggleButtonSequence.addActionListener(new ActionListener()
+			{
+				public void actionPerformed(ActionEvent evt)
+				{
+					setSequence(jToggleButtonSequence.isSelected());
+				}
+			});
 
 		}
 		catch (Exception e)
@@ -706,7 +866,153 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			e.printStackTrace();
 		}
 	}
+	
+	private void search()
+	{
+		refresh(getSelectedUserId());
+	}
 
+	private void refresh(String defaultitem)
+	{
+		buildSQL();
+		populateList(defaultitem);
+	}
+
+	private void buildSQL()
+	{
+
+		JDBQuery.closeStatement(listStatement);
+
+		listStatement = buildSQLr();
+	}
+
+	private PreparedStatement buildSQLr()
+	{
+
+		PreparedStatement result;
+		JDBQuery query = new JDBQuery(Common.selectedHostID, Common.sessionID);
+		query.clear();
+		query.addText(JUtility.substSchemaName(schemaName, "select * from {schema}SYS_USERS"));
+		query.addParamtoSQL("upper(user_id) like ", "%"+jTextFieldUserID.getText().trim().toUpperCase()+"%");
+		query.addParamtoSQL("language_id = ", (String) jComboBoxLanguage.getSelectedItem());
+		// The flag columns are nullable; coalesce to the same defaults JDBUser applies
+		// so the filter agrees with what the table shows.
+		query.addParamtoSQL("coalesce(account_enabled,'Y') = ", (String) jComboBoxEnabled.getSelectedItem());
+		query.addParamtoSQL("coalesce(account_locked,'N') = ", (String) jComboBoxLocked.getSelectedItem());
+		query.addParamtoSQL("coalesce(password_expires,'N') = ", (String) jComboBoxPasswordExpires.getSelectedItem());
+		query.addParamtoSQL("coalesce(account_expires,'N') = ", (String) jComboBoxAccountExpires.getSelectedItem());
+
+		query.appendSort(jComboBoxSortBy.getSelectedItem().toString(), jToggleButtonSequence.isSelected());
+		query.applyRestriction(jCheckBoxLimit.isSelected(), Common.hostList.getHost(Common.selectedHostID).getDatabaseParameters().getjdbcDatabaseSelectLimit(), jSpinnerLimit.getValue());
+
+		query.bindParams();
+
+		result = query.getPreparedStatement();
+		return result;
+
+	}
+
+	private void populateList(String defaultitem)
+	{
+		JDBUser users = new JDBUser(Common.selectedHostID, Common.sessionID);
+
+		JDBUsersTableModel usertable = new JDBUsersTableModel(users.getUsersDataResultSet(listStatement));
+		TableRowSorter<JDBUsersTableModel> sorter = new TableRowSorter<JDBUsersTableModel>(usertable);
+
+		jTable1.setRowSorter(sorter);
+		jTable1.setModel(usertable);
+
+		jScrollPane2.setViewportView(jTable1);
+		JUtility.scrolltoHomePosition(jScrollPane2);
+
+		jTable1.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+
+		TableColumn col = jTable1.getColumnModel().getColumn(JDBUsersTableModel.UserID_Col);
+		// JTable4j is AUTO_RESIZE_OFF - these total 729 to fit the 752 wide
+		// scroll pane (less border and vertical scroll bar) with no horizontal bar.
+		col.setPreferredWidth(100);
+		col = jTable1.getColumnModel().getColumn(JDBUsersTableModel.Comment_Col);
+		col.setPreferredWidth(164);
+		col = jTable1.getColumnModel().getColumn(JDBUsersTableModel.Language_Col);
+		col.setPreferredWidth(60);
+		col = jTable1.getColumnModel().getColumn(JDBUsersTableModel.Enabled_Col);
+		col.setPreferredWidth(55);
+		col = jTable1.getColumnModel().getColumn(JDBUsersTableModel.Locked_Col);
+		col.setPreferredWidth(55);
+		col = jTable1.getColumnModel().getColumn(JDBUsersTableModel.LastLogon_Col);
+		col.setPreferredWidth(120);
+		col = jTable1.getColumnModel().getColumn(JDBUsersTableModel.AccountExpires_Col);
+		col.setPreferredWidth(55);
+		col = jTable1.getColumnModel().getColumn(JDBUsersTableModel.ExpiryDate_Col);
+		col.setPreferredWidth(120);
+
+		jScrollPane2.repaint();
+
+		JUtility.setResultRecordCountColour(jStatusText, jCheckBoxLimit.isSelected(), Integer.valueOf(jSpinnerLimit.getValue().toString()), usertable.getRowCount());
+
+		selectUser(defaultitem);
+
+	}
+
+	/**
+	 * Re-select (and scroll to) a user after the table has been reloaded - the
+	 * table equivalent of the old JList setSelectedIndex / ensureIndexIsVisible.
+	 */
+	private void selectUser(String userid)
+	{
+		if (JUtility.replaceNullStringwithBlank(userid).equals("") == false)
+		{
+			TableModel model = jTable1.getModel();
+
+			for (int row = 0; row < model.getRowCount(); row++)
+			{
+				if (userid.equalsIgnoreCase(String.valueOf(model.getValueAt(row, JDBUsersTableModel.UserID_Col))))
+				{
+					final int viewRow = jTable1.convertRowIndexToView(row);
+
+					if (viewRow >= 0)
+					{
+						jTable1.setRowSelectionInterval(viewRow, viewRow);
+
+						// Scroll once the new model has been laid out.
+						SwingUtilities.invokeLater(new Runnable()
+						{
+							public void run()
+							{
+								if (viewRow < jTable1.getRowCount())
+								{
+									jTable1.scrollRectToVisible(jTable1.getCellRect(viewRow, 0, true));
+								}
+							}
+						});
+					}
+					break;
+				}
+			}
+		}
+	}
+
+	private void setSequence(boolean descending)
+	{
+		if (jToggleButtonSequence.isSelected())
+		{
+			jToggleButtonSequence.setToolTipText("Descending");
+			jToggleButtonSequence.setIcon(Common.icon_descending_16x16);
+		}
+		else
+		{
+			jToggleButtonSequence.setToolTipText("Ascending");
+			jToggleButtonSequence.setIcon(Common.icon_ascending_16x16);
+		}
+	}
+	
+	private void sortBy(String fieldname)
+	{
+		jComboBoxSortBy.setSelectedItem(fieldname);
+		search();
+	}
+
+	
 	/**
 	 * WindowBuilder generated method.<br>
 	 * Please don't remove this method or its invocations.<br>
@@ -731,6 +1037,17 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 
 			private void showMenu(MouseEvent e)
 			{
+				// A right click does not move the JTable selection by itself, so
+				// select the row under the pointer or the menu acts on a stale row.
+				if (e.getComponent() instanceof JTable)
+				{
+					JTable table = (JTable) e.getComponent();
+					int row = table.rowAtPoint(e.getPoint());
+					if (row >= 0)
+					{
+						table.setRowSelectionInterval(row, row);
+					}
+				}
 				popup.show(e.getComponent(), e.getX(), e.getY());
 			}
 		});

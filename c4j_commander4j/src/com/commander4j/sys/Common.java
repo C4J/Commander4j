@@ -161,6 +161,7 @@ public class Common
 	public static String[] transactionSubTypes = new String[] { "", "ADD","REMOVE","CREATE","PRINT", "CONFIRM", "FROM", "TO", "MANUAL", "LABEL","DECISION","BEFORE","AFTER","DELETE","UNCONFIRM","NOTIFY" };
 	public static String[] transactionTypes = new String[] { "","CLONE", "DESPATCH", "EDIT", "ISSUE","RETURN","PRINT","PROD DEC", "STATUS CHANGE","MHN","SPLIT","MOVE","MANUAL","SORT"};
 	public static String[] viewBOMSortBy =new String[] {"BOM_ID,BOM_VERSION,STAGE,INPUT_OUTPUT,SEQUENCE", "MATERIAL", "TYPE", "LOCATION_ID", "UOM"};
+	public static String[] usersSortBy =new String[] {"USER_ID","LANGUAGE_ID,USER_ID", "ACCOUNT_ENABLED,USER_ID", "ACCOUNT_LOCKED,USER_ID", "LAST_LOGON,USER_ID", "ACCOUNT_EXPIRES,ACCOUNT_EXPIRY_DATE"};
 	public static final JImageIconLoader imageIconloader = new JImageIconLoader();
 
 	public static final WeightSampleDetailCellRenderer weight_sample_list = new WeightSampleDetailCellRenderer();
