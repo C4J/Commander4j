@@ -88,12 +88,14 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 	private JLabel4j_std lbl_UserID;
 	private JTextField4j jTextFieldUserID;
 	private JButton4j jButtonAdd;
+	private JButton4j jButtonClear;
 	private JButton4j jButtonClose;
 	private JButton4j jButtonDelete;
 	private JButton4j jButtonExcel;
 	private JButton4j jButtonExport;
 	private JButton4j jButtonHelp;
 	private JButton4j jButtonPermissions;
+	private JButton4j jButtonPreview;
 	private JButton4j jButtonPrint;
 	private JButton4j jButtonSearch;
 	private JButton4j jButtonRename;
@@ -255,6 +257,16 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 		}
 	}
 
+	private void preview()
+	{
+		// Display only menu tree for the selected user - see JInternalFrameMenuPreview.
+		luser_id = getSelectedUserId();
+		if (luser_id.equals("") == false)
+		{
+			JLaunchMenu.runForm("FRM_ADMIN_USER_PREVIEW", luser_id);
+		}
+	}
+
 	private void rename()
 	{
 		String luser_id_from = getSelectedUserId();
@@ -353,7 +365,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 		try
 		{
 			this.setPreferredSize(new java.awt.Dimension(273, 474));
-			this.setBounds(0, 0, 779, 574);
+			this.setBounds(0, 0, 905, 574);
 			setVisible(true);
 			this.setClosable(true);
 			this.setTitle("User Admin");
@@ -367,10 +379,10 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			
 			jScrollPane2 = new JScrollPane4j(JScrollPane4j.Table);
 			jDesktopPane1.add(jScrollPane2);
-			jScrollPane2.setBounds(10, 187, 752, 330);
+			jScrollPane2.setBounds(10, 187, 878, 330);
 			jScrollPane2.setBorder(BorderFactory.createEtchedBorder(BevelBorder.LOWERED));
 			
-			jStatusText.setBounds(10, 517, 752, 20);
+			jStatusText.setBounds(10, 517, 878, 20);
 			jDesktopPane1.add(jStatusText);
 
 			TableModel jTable1Model = new DefaultTableModel(new String[][]
@@ -410,6 +422,19 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 					}
 				});
 				newItemMenuItem.setText(lang.get("btn_Search"));
+				popupMenu.add(newItemMenuItem);
+			}
+
+			{
+				final JMenuItem4j newItemMenuItem = new JMenuItem4j(Common.icon_clear_16x16);
+				newItemMenuItem.addActionListener(new ActionListener()
+				{
+					public void actionPerformed(final ActionEvent e)
+					{
+						clearFilter();
+					}
+				});
+				newItemMenuItem.setText(lang.get("btn_Clear_Filter"));
 				popupMenu.add(newItemMenuItem);
 			}
 
@@ -466,6 +491,20 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 				});
 				newItemMenuItem.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_PERM"));
 				newItemMenuItem.setText(lang.get("btn_Permissions"));
+				popupMenu.add(newItemMenuItem);
+			}
+
+			{
+				final JMenuItem4j newItemMenuItem = new JMenuItem4j(Common.icon_home_16x16);
+				newItemMenuItem.addActionListener(new ActionListener()
+				{
+					public void actionPerformed(final ActionEvent e)
+					{
+						preview();
+					}
+				});
+				newItemMenuItem.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_PREVIEW"));
+				newItemMenuItem.setText(lang.get("btn_Preview"));
 				popupMenu.add(newItemMenuItem);
 			}
 
@@ -595,10 +634,23 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 				}
 			});
 
+			jButtonClear = new JButton4j(Common.icon_clear_16x16);
+			jDesktopPane1.add(jButtonClear);
+			jButtonClear.setText(lang.get("btn_Clear_Filter"));
+			jButtonClear.setBounds(136, 112, 125, 32);
+			jButtonClear.setMnemonic(lang.getMnemonicChar());
+			jButtonClear.addActionListener(new ActionListener()
+			{
+				public void actionPerformed(ActionEvent evt)
+				{
+					clearFilter();
+				}
+			});
+
 			jButtonAdd = new JButton4j(Common.icon_add_16x16);
 			jDesktopPane1.add(jButtonAdd);
 			jButtonAdd.setText(lang.get("btn_Add"));
-			jButtonAdd.setBounds(136, 112, 125, 32);
+			jButtonAdd.setBounds(261, 112, 125, 32);
 			jButtonAdd.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_ADD"));
 			jButtonAdd.setMnemonic(lang.getMnemonicChar());
 			jButtonAdd.addActionListener(new ActionListener()
@@ -612,7 +664,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jButtonDelete = new JButton4j(Common.icon_delete_16x16);
 			jDesktopPane1.add(jButtonDelete);
 			jButtonDelete.setText(lang.get("btn_Delete"));
-			jButtonDelete.setBounds(261, 112, 125, 32);
+			jButtonDelete.setBounds(387, 112, 125, 32);
 			jButtonDelete.setMnemonic(lang.getMnemonicChar());
 			jButtonDelete.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_DELETE"));
 			jButtonDelete.addActionListener(new ActionListener()
@@ -627,7 +679,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jButtonUpdate = new JButton4j(Common.icon_edit_16x16);
 			jDesktopPane1.add(jButtonUpdate);
 			jButtonUpdate.setText(lang.get("btn_Edit"));
-			jButtonUpdate.setBounds(387, 112, 125, 32);
+			jButtonUpdate.setBounds(512, 112, 125, 32);
 			jButtonUpdate.setMnemonic(lang.getMnemonicChar());
 			jButtonUpdate.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_EDIT"));
 			jButtonUpdate.addActionListener(new ActionListener()
@@ -641,7 +693,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jButtonClose = new JButton4j(Common.icon_close_16x16);
 			jDesktopPane1.add(jButtonClose);
 			jButtonClose.setText(lang.get("btn_Close"));
-			jButtonClose.setBounds(637, 145, 125, 32);
+			jButtonClose.setBounds(763, 145, 125, 32);
 			jButtonClose.setMnemonic(lang.getMnemonicChar());
 			jButtonClose.addActionListener(new ActionListener()
 			{
@@ -666,10 +718,24 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 				}
 			});
 
+			jButtonPreview = new JButton4j(Common.icon_home_16x16);
+			jDesktopPane1.add(jButtonPreview);
+			jButtonPreview.setText(lang.get("btn_Preview"));
+			jButtonPreview.setBounds(136, 145, 125, 32);
+			jButtonPreview.setMnemonic(lang.getMnemonicChar());
+			jButtonPreview.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_PREVIEW"));
+			jButtonPreview.addActionListener(new ActionListener()
+			{
+				public void actionPerformed(ActionEvent evt)
+				{
+					preview();
+				}
+			});
+
 			jButtonPrint = new JButton4j(Common.icon_report_16x16);
 			jDesktopPane1.add(jButtonPrint);
 			jButtonPrint.setText(lang.get("btn_Print"));
-			jButtonPrint.setBounds(136, 145, 125, 32);
+			jButtonPrint.setBounds(261, 145, 125, 32);
 			jButtonPrint.setMnemonic(lang.getMnemonicChar());
 			jButtonPrint.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("RPT_USERS3"));
 			jButtonPrint.addActionListener(new ActionListener()
@@ -683,7 +749,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jButtonExport = new JButton4j(Common.icon_export_16x16);
 			jDesktopPane1.add(jButtonExport);
 			jButtonExport.setText(lang.get("btn_Export"));
-			jButtonExport.setBounds(261, 145, 125, 32);
+			jButtonExport.setBounds(387, 145, 125, 32);
 			jButtonExport.setMnemonic(lang.getMnemonicChar());
 			jButtonExport.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_PERM_EXPORT"));
 			jButtonExport.addActionListener(new ActionListener()
@@ -698,7 +764,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jDesktopPane1.add(jButtonRename);
 			jButtonRename.setText(lang.get("btn_Rename"));
 			jButtonRename.setMnemonic(lang.getMnemonicChar());
-			jButtonRename.setBounds(512, 112, 125, 32);
+			jButtonRename.setBounds(637, 112, 125, 32);
 			jButtonRename.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_RENAME"));
 			jButtonRename.addActionListener(new ActionListener()
 			{
@@ -711,7 +777,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jButtonHelp = new JButton4j(Common.icon_help_16x16);
 			jDesktopPane1.add(jButtonHelp);
 			jButtonHelp.setText(lang.get("btn_Help"));
-			jButtonHelp.setBounds(512, 145, 125, 32);
+			jButtonHelp.setBounds(637, 145, 125, 32);
 			jButtonHelp.setMnemonic(lang.getMnemonicChar());
 
 			jButtonExcel = new JButton4j(Common.icon_XLS_16x16);
@@ -726,7 +792,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 
 			jButtonExcel.setText(lang.get("btn_Excel"));
 			jButtonExcel.setMnemonic(lang.getMnemonicChar());
-			jButtonExcel.setBounds(387, 145, 125, 32);
+			jButtonExcel.setBounds(512, 145, 125, 32);
 			jDesktopPane1.add(jButtonExcel);
 
 			JButton4j jButtonCopy = new JButton4j(Common.icon_copy_16x16);
@@ -740,7 +806,7 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 			jButtonCopy.setText(lang.get("btn_Copy"));
 			jButtonCopy.setMnemonic(lang.getMnemonicChar());
 			jButtonCopy.setEnabled(Common.userList.getUser(Common.sessionID).isModuleAllowed("FRM_ADMIN_USER_COPY"));
-			jButtonCopy.setBounds(637, 112, 125, 32);
+			jButtonCopy.setBounds(763, 112, 125, 32);
 			jDesktopPane1.add(jButtonCopy);
 			
 			ComboBoxModel<String> jComboBoxSortByModel = new DefaultComboBoxModel<String>(Common.usersSortBy);
@@ -867,6 +933,27 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 		}
 	}
 	
+	/**
+	 * Puts the search criteria back to the values the screen opens with, then
+	 * runs the search again (as the Clear Filter button does on the other screens).
+	 */
+	private void clearFilter()
+	{
+		jTextFieldUserID.setText("");
+		jComboBoxLanguage.setSelectedItem("");
+		jComboBoxEnabled.setSelectedItem("Y");
+		jComboBoxLocked.setSelectedItem("");
+		jComboBoxPasswordExpires.setSelectedItem("");
+		jComboBoxAccountExpires.setSelectedItem("");
+		jComboBoxSortBy.setSelectedIndex(0);
+		jToggleButtonSequence.setSelected(false);
+		setSequence(jToggleButtonSequence.isSelected());
+		jCheckBoxLimit.setSelected(true);
+		jSpinnerLimit.setValue(1000);
+
+		search();
+	}
+
 	private void search()
 	{
 		refresh(getSelectedUserId());
@@ -928,11 +1015,11 @@ public class JInternalFrameUserAdmin extends javax.swing.JInternalFrame
 		jTable1.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
 		TableColumn col = jTable1.getColumnModel().getColumn(JDBUsersTableModel.UserID_Col);
-		// JTable4j is AUTO_RESIZE_OFF - these total 729 to fit the 752 wide
+		// JTable4j is AUTO_RESIZE_OFF - these total 855 to fit the 878 wide
 		// scroll pane (less border and vertical scroll bar) with no horizontal bar.
 		col.setPreferredWidth(100);
 		col = jTable1.getColumnModel().getColumn(JDBUsersTableModel.Comment_Col);
-		col.setPreferredWidth(164);
+		col.setPreferredWidth(290);
 		col = jTable1.getColumnModel().getColumn(JDBUsersTableModel.Language_Col);
 		col.setPreferredWidth(60);
 		col = jTable1.getColumnModel().getColumn(JDBUsersTableModel.Enabled_Col);

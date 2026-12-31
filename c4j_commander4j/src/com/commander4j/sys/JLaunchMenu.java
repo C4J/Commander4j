@@ -2717,6 +2717,16 @@ public class JLaunchMenu
 			}
 		}
 
+		if (optionName.equals("FRM_ADMIN_USER_PREVIEW"))
+		{
+			// Display only copy of the menu tree for user StrParam. A new frame
+			// each time, so two users can be compared side by side. The frame
+			// sets its own title (lbl_Menu_For + user id).
+			final JInternalFrameMenuPreview u;
+			u = new JInternalFrameMenuPreview(StrParam);
+			displayForm(u, optionName);
+		}
+
 		if (optionName.equals("FRM_ADMIN_GROUP_PERM"))
 		{
 			final JInternalFrameGroupPermissions u;
